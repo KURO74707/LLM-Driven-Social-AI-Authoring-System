@@ -18,19 +18,32 @@ public sealed class PerceptionService : MonoBehaviour
         return !Physics.Linecast(a.position + head, b.position + head, mask, QueryTriggerInteraction.Ignore);
     }
 
+    public bool Heard(Transform npc) => Perception.CanHear(Distance(game.player.transform, npc), game.director.Tuning);
+
     public bool Watched(NpcBody npc) => Watched(npc, out _);
 
-    private bool Watched(NpcBody npc, out Vector3 viewport)
+    private bool Watched(NpcBody npc, out Vector3 viewport) =>
+        Watched(npc.transform, npc.Head.position, out viewport);
+
+    public bool Watched(Transform subject, Vector3 head, out Vector3 viewport)
+    {
+        var listener = Observe(null, subject, head, out viewport);
+        return Perception.PlayerWatches(viewport.x, viewport.y, viewport.z,
+            listener.Distance, listener.HasLineOfSight, game.director.Tuning);
+    }
+
+    public Listener[] Listeners() =>
+        game.bodies.Select(n => Observe(n.Id, n.transform, n.Head.position, out _)).ToArray();
+
+    private Listener Observe(string id, Transform subject, Vector3 head, out Vector3 viewport)
     {
         var view = game.view;
         var player = game.player.transform;
-        var head = npc.Head.position;
         viewport = view.WorldToViewportPoint(head);
         // The shoulder camera can see a strip of ground behind the avatar.
-        if (Vector3.Dot(player.forward, npc.transform.position - player.position) < 0) return false;
-        bool clear = !Physics.Linecast(view.transform.position, head, mask, QueryTriggerInteraction.Ignore);
-        return Perception.PlayerWatches(viewport.x, viewport.y, viewport.z,
-            Distance(player, npc.transform), clear, game.director.Tuning);
+        bool clear = Vector3.Dot(player.forward, subject.position - player.position) >= 0 &&
+            !Physics.Linecast(view.transform.position, head, mask, QueryTriggerInteraction.Ignore);
+        return new Listener(id, viewport.x, viewport.y, viewport.z, Distance(player, subject), clear);
     }
 
     public NpcBody InteractionTarget()

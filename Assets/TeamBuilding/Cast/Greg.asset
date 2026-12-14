@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097f4d2c725b9b347801001f7053e4cf, type: 3}
+  m_Name: Greg
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDefinitionAsset
+  id: greg
+  displayName: Greg
+  role: the regional manager who organized the retreat
+  persona: "Relentlessly upbeat, loves team-building clich\xE9s, calls everyone 'champ', laughs at his own jokes. Avoids any talk of work."
+  agenda: Keep everyone excited about the retreat. Keep work talk off the island tonight.
+  pride: 3
+  courage: 3
+  agreeableness: 5
+  ambition: 3
+  status: 5
+  startTrust: 50
+  startRespect: 50
+  startFear: 0
+  startAnger: 10
+  hotButtons:
+  - id: work_talk
+    description: anyone pushing him about work news, budgets or the company's plans
+  facts:
+  - id: g1_trust_fall
+    text: 'Tomorrow, nine sharp: trust fall at the cliff lookout! Ropes, harness, the works.'
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: g2_tonight
+    text: 'Tonight is about bonding: dinner by the fire and two truths and a lie.'
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: g3_no_shop_talk
+    text: 'Whenever anyone asks about work news: ''Tomorrow, champ! No shop talk on the island.'''
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: g4_team_lead
+    text: He picked the player as team lead for the weekend because 'fresh eyes, fresh energy'.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  fearLie: 
+  fearMakesLie: 0

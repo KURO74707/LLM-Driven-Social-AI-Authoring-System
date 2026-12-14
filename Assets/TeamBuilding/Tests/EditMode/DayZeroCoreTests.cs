@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace TeamBuilding.Social.Tests
@@ -17,6 +18,10 @@ namespace TeamBuilding.Social.Tests
             Assert.That(dm.Kind, Is.EqualTo(SocialEventKind.Text));
             Assert.That(dm.WitnessIds, Is.EqualTo(new[] { "sam" }));
             Assert.That(dm.TargetId, Is.EqualTo("sam"));
+            Assert.That(dm.ThreadId, Is.EqualTo("dm_sam"));
+            var mention = inbox.ToEvent(2, ChatInbox.GroupId, "player", "Any ideas?", "sam");
+            Assert.That(mention.TargetId, Is.EqualTo(dm.TargetId));
+            Assert.That(mention.ThreadId, Is.EqualTo(ChatInbox.GroupId));
 
             var group = inbox.ToEvent(2, ChatInbox.GroupId, "morgan", "Some of us carried the crate.");
             Assert.That(group.WitnessIds, Is.EquivalentTo(new[] { "player", "greg", "sam", "alex", "priya" }));
@@ -53,6 +58,66 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void CompactScoringKeepsAllFiveWitnessesAndTwoGroupResponders()
+        {
+            var graph = DayZero();
+            var inbox = new ChatInbox("player", graph.Npcs.Select(n => n.Id));
+            var group = inbox.ToEvent(1, ChatInbox.GroupId, "player", "Any thoughts?");
+            var schema = DirectorProtocol.ResponseFormat(graph, group, Tuning, true)["json_schema"]["schema"]["properties"];
+            Assert.That((int)schema["updates"]["minItems"], Is.EqualTo(5));
+            var fields = schema["updates"]["items"]["properties"];
+            Assert.That(fields["toward_target"], Is.Null);
+            Assert.That((int)fields["toward_actor"]["maxItems"], Is.EqualTo(4));
+            var updates = new JArray(group.WitnessIds.Select(id => new JObject
+            {
+                ["npc_id"] = id, ["toward_actor"] = new JArray(2, -1, 0, 4),
+                ["thought"] = "Fine.", ["hot_button"] = "none", ["hot_button_quote"] = ""
+            }));
+            var raw = new JObject { ["updates"] = updates, ["responders"] = new JArray("sam", "alex") };
+            Assert.That(DirectorProtocol.TryParse(raw.ToString(), graph, group, Tuning, out var result, out _, true), Is.True);
+            Assert.That(result.Responders, Is.EqualTo(new[] { "sam", "alex" }));
+            Assert.That(result.Updates.All(u => u.TowardTarget.IsZero && u.TowardActor.Anger == 4), Is.True);
+
+            var mention = inbox.ToEvent(2, ChatInbox.GroupId, "player", "Any thoughts?", "morgan");
+            Assert.That(DirectorProtocol.TryParse(raw.ToString(), graph, mention, Tuning, out _, out _, true), Is.False);
+            foreach (var update in updates) update["toward_target"] = new JArray(1, 2, 3, 4);
+            Assert.That(DirectorProtocol.TryParse(raw.ToString(), graph, mention, Tuning, out result, out _, true), Is.True);
+            Assert.That(result.Responders, Is.EqualTo(new[] { "morgan", "sam" }));
+            Assert.That(result.Updates.First().TowardTarget.Respect, Is.EqualTo(2));
+            updates[0]["toward_actor"] = new JArray(1, 2, 3);
+            Assert.That(DirectorProtocol.TryParse(raw.ToString(), graph, group, Tuning, out _, out _, true), Is.False);
+        }
+
+        [Test]
+        public void ScoringUsesTheRightDay()
+        {
+            Assert.That(DirectorProtocol.BuildSystemPrompt(Tuning, true), Does.Contain("alive").And.Not.Contain("died"));
+            Assert.That(DirectorProtocol.BuildSystemPrompt(Tuning), Does.Contain("died"));
+        }
+
+        [TestCase("How is work?")]
+        [TestCase("Any layoffs?")]
+        [TestCase("The AUDIT?")]
+        public void GregDeflectsLeadingQuestions(string question)
+        {
+            Assert.That(DayZeroContent.GuardReply("greg", question, "Yes."), Is.EqualTo(DayZeroContent.Deflection));
+            Assert.That(DayZeroContent.GuardReply("greg", "Hi", "An audit tomorrow."), Is.EqualTo(DayZeroContent.Deflection));
+            Assert.That(DayZeroContent.GuardReply("greg", "Hi", "Welcome!"), Is.EqualTo("Welcome!"));
+            Assert.That(DayZeroContent.GuardReply("sam", question, "Hmm"), Is.EqualTo("Hmm"));
+        }
+
+        [Test]
+        public void TalkLessonTeachesEnterAndKeepsTheAuditOutOfStageDirections()
+        {
+            var talk = DayZeroContent.Steps().Single(s => s.Waits == PlayerAction.Talked);
+            Assert.That(talk.Hint, Does.Contain("Enter").And.Not.Contain("Tab"));
+            var cue = DayZeroContent.Beats().Single(b => b.StageCue == "alex_greg_argue");
+            Assert.That(cue.Text, Does.Not.Contain("audit"));
+            Assert.That(DayZeroContent.ArgumentLine, Does.Contain("audit"));
+            Assert.That(new IslandTuning().ConversationTurnSeconds, Is.EqualTo(.3f));
+        }
+
+        [Test]
         public void TutorialAdvancesInOrderAndCountsRepeats()
         {
             var tracker = new TutorialTracker(DayZeroContent.Steps());
@@ -62,10 +127,15 @@ namespace TeamBuilding.Social.Tests
             tracker.Report(PlayerAction.LookedAround);
             tracker.Report(PlayerAction.OpenedApp);
             Assert.That(tracker.Current.Id, Is.EqualTo("talk"));
+            Assert.That(tracker.Remaining(PlayerAction.Talked), Is.EqualTo(2));
             Assert.That(tracker.Report(PlayerAction.Talked), Is.False, "Needs two coworkers.");
+            Assert.That(tracker.Remaining(PlayerAction.Talked), Is.EqualTo(1));
             Assert.That(tracker.Report(PlayerAction.Talked), Is.True);
             Assert.That(tracker.Current.Id, Is.EqualTo("push"));
             tracker.Skip();
+            Assert.That(tracker.Remaining(PlayerAction.Pushed), Is.Zero);
+            Assert.That(tracker.Remaining(PlayerAction.Talked), Is.Zero);
+            Assert.That(tracker.Remaining(PlayerAction.PostedInGroup), Is.EqualTo(1));
             Assert.That(tracker.Current.Id, Is.EqualTo("notice_slacker"));
         }
 
@@ -89,6 +159,19 @@ namespace TeamBuilding.Social.Tests
             var stepIds = new HashSet<string>(DayZeroContent.Steps().Select(s => s.Id));
             foreach (var beat in DayZeroContent.Beats())
                 Assert.That(beat.AfterStep == null || stepIds.Contains(beat.AfterStep), Is.True, $"Beat '{beat.Id}' waits for unknown step '{beat.AfterStep}'.");
+        }
+
+        [Test]
+        public void OnlyTheTellerReceivesReactionsForTheAuthoredAnswer()
+        {
+            var turn = DayZeroContent.Icebreaker().Single(t => t.NpcId == "sam");
+            SocialEvent Guess(int i) => new SocialEvent(1, SocialEventKind.Dialogue, "player", turn.NpcId,
+                turn.GuessLine(i, "Sam"), new[] { "sam", "alex" }, guessCorrect: turn.IsLie(i));
+            Assert.That(DayZeroContent.GuessReactions(Guess(0), "sam"), Does.Contain("That one's true, actually."));
+            Assert.That(DayZeroContent.GuessReactions(Guess(2), "sam"), Does.Contain("You got me."));
+            Assert.That(DayZeroContent.GuessReactions(Guess(0), "alex"), Is.Null);
+            var chat = new SocialEvent(2, SocialEventKind.Dialogue, "player", "sam", "Hi!", new[] { "sam" });
+            Assert.That(DayZeroContent.GuessReactions(chat, "sam"), Is.Null);
         }
 
         [Test]

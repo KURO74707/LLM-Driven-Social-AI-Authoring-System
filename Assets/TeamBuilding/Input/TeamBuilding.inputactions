@@ -42,6 +42,18 @@
                     "expectedControlType": "Button"
                 },
                 {
+                    "name": "Talk",
+                    "id": "75bfa743-3635-4115-aa0c-b93e44786212",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Cancel",
+                    "id": "c5618704-5f74-4e28-a3f9-e3b1b9820a94",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
                     "name": "Debug",
                     "id": "3f3ea081-d566-472f-8b16-861c9c9c6c78",
                     "type": "Button",
@@ -128,6 +140,21 @@
                     "action": "App",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "id": "caec37c7-467c-4c03-9741-5574fb88a3e9",
+                    "path": "<Keyboard>/enter",
+                    "action": "Talk"
+                },
+                {
+                    "id": "a0174238-4309-4336-bd68-2552d46f0936",
+                    "path": "<Keyboard>/t",
+                    "action": "Talk"
+                },
+                {
+                    "id": "179bad58-6d81-452d-bf5e-5b0dd3614272",
+                    "path": "<Keyboard>/escape",
+                    "action": "Cancel"
                 },
                 {
                     "id": "7e9997d6-f05a-4fa5-8486-06fb63335103",

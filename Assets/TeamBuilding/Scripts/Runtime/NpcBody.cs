@@ -17,41 +17,58 @@ public sealed class NpcBody : MonoBehaviour
     public float WorkRate { get; private set; }
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
-    private TextMesh labelShadow, bubbleShadow;
-    private Vector3 labelAnchor, bubbleAnchor;
+    private Transform mark, facing;
+    private UnityEngine.UI.Text caption;
+    private string lastLabel, lastSpeech;
 
-    private void Awake() => Head = model.Find("Head");
-
-    private void Start()
+    private void Awake()
     {
-        labelAnchor = label.transform.localPosition;
-        bubbleAnchor = bubble.transform.localPosition;
-        labelShadow = Shadow(label);
-        bubbleShadow = Shadow(bubble);
+        Head = model.Find("Head");
+        // Phone replies use the authored label color. The overlay caption has its own tint.
+        label.GetComponent<Renderer>().enabled = bubble.GetComponent<Renderer>().enabled = false;
     }
 
-    private static TextMesh Shadow(TextMesh source)
-    {
-        var shadow = Instantiate(source, source.transform);
-        shadow.transform.localPosition = new Vector3(.017f, -.018f, .01f);
-        shadow.transform.localRotation = Quaternion.identity;
-        shadow.color = new Color(.04f, .08f, .12f);
-        shadow.GetComponent<Renderer>().sortingOrder = -1;
-        return shadow;
-    }
     private float until;
     private Vector3 retreat;
     private SocialTuning Social => game.director.Tuning;
     private RelationshipValues Feelings => game.director.Graph.TowardPlayer(Id);
 
     public void Assign() => Set(DayOneRules.Assignment(Willing));
-    public void Follow() => Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
-    public void Stop() => Set(NpcBehavior.Idle);
-
-    public void Respond(NpcReply reply)
+    public void Follow()
     {
-        bubble.text = Wrap(reply.Response.dialogue);
+        mark = null;
+        Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
+    }
+    public void Stop()
+    {
+        mark = null;
+        Set(NpcBehavior.Idle);
+    }
+
+    public void WalkTo(Transform destination, Transform lookAt)
+    {
+        Stop();
+        mark = destination;
+        facing = lookAt;
+        Seek(mark.position, agent.radius);
+    }
+
+    public void HelpCarry()
+    {
+        mark = null;
+        Set(NpcBehavior.Push);
+    }
+
+    public void Speak(string text)
+    {
+        bubble.text = Wrap(text);
         until = Time.time + game.Rules.SpeechSeconds;
+    }
+
+    public void Respond(NpcReply reply, ChatLine heard)
+    {
+        if (heard != null && (!game.Intro || !game.Intro.Choosing)) Speak(heard.Text);
+        if (mark || game.Intro && game.job.Active) return;
         var action = reply.Response.action_type;
         var next = NpcBehaviorRules.FromActionType(action, Behavior, game.job.Active);
         if (action == null) return;
@@ -107,19 +124,46 @@ public sealed class NpcBody : MonoBehaviour
         if (dir.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(dir);
     }
 
+    private float turnLeft;
+
+    public void Address()
+    {
+        if (!mark && (Behavior == NpcBehavior.Idle || Behavior == NpcBehavior.Follow))
+            turnLeft = game.Rules.ConversationTurnSeconds;
+    }
+
     private void Update()
     {
         if (!game.Running || !agent.isOnNavMesh) return;
+        if (mark)
+        {
+            if (!agent.pathPending && agent.remainingDistance <= game.Intro.tuning.SeatTolerance)
+            {
+                Face(facing);
+                if (!game.Intro.Seated) mark = null;
+            }
+            model.localRotation = Quaternion.identity;
+            label.text = definition.displayName;
+            return;
+        }
         var player = game.player.transform;
         float distance = PerceptionService.Distance(transform, player);
         if (NpcBehaviorRules.ShouldKeepAway(Feelings, Behavior, Social)) Behavior = NpcBehavior.KeepAway;
         else if (Behavior == NpcBehavior.KeepAway) Stop();
         WorkRate = 0;
         string status = "";
+        bool turning = turnLeft > 0;
+        if (turning)
+        {
+            var direction = Vector3.ProjectOnPlane(player.position - transform.position, Vector3.up);
+            if (direction.sqrMagnitude > .001f && (Behavior == NpcBehavior.Idle || Behavior == NpcBehavior.Follow))
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime / turnLeft);
+            turnLeft -= Time.deltaTime;
+        }
         switch (Behavior)
         {
             case NpcBehavior.Idle:
-                if (distance <= game.Rules.FaceRange) Face(player);
+                if (!turning && distance <= game.Rules.FaceRange) Face(player);
                 if (game.job.Active && Willing == Willingness.Refuse) status = "  /  Refusing";
                 break;
             case NpcBehavior.Follow:
@@ -149,7 +193,8 @@ public sealed class NpcBody : MonoBehaviour
                 if (PerceptionService.Distance(transform, point) > game.Rules.PushTolerance) break;
                 Face(game.job.transform);
                 var will = Willing;
-                if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(this), Social))
+                if (game.Intro) WorkRate = game.Intro.CarryRate(this);
+                else if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(this), Social))
                     WorkRate = NpcBehaviorRules.Effort(will, Social);
                 status = WorkRate > 0 ? "  /  Pushing" : "  /  Slacking";
                 break;
@@ -175,47 +220,56 @@ public sealed class NpcBody : MonoBehaviour
 
     public void PlaceLabels(List<Rect> occupied)
     {
+        if (!caption) caption = game.app.CreateCaption();
+        var box = (RectTransform)caption.transform.parent;
         bool visible = game.senses.Watched(this);
-        label.gameObject.SetActive(visible);
-        bubble.gameObject.SetActive(visible && Time.time < until);
+        box.gameObject.SetActive(visible);
         if (!visible) return;
-        labelShadow.text = label.text;
-        bubbleShadow.text = bubble.text;
-        var view = game.view;
-        label.transform.rotation = bubble.transform.rotation = view.transform.rotation;
-        label.transform.localPosition = labelAnchor;
-        bubble.transform.localPosition = bubbleAnchor;
-
-        // At the crate several heads can line up. Lift each overlapping caption
-        // just clear of the earlier ones, preserving its depth and horizontal aim.
-        var rect = CaptionRect(label);
-        if (bubble.gameObject.activeSelf)
+        bool thinking = game.Chat.Thinking == Id;
+        if (thinking)
         {
-            var speech = CaptionRect(bubble);
-            rect.min = Vector2.Min(rect.min, speech.min);
-            rect.max = Vector2.Max(rect.max, speech.max);
+            until = 0;
+            int phase = Mathf.FloorToInt(Time.time / Mathf.Max(.01f, game.Rules.ConversationTurnSeconds)) % 3;
+            bubble.text = phase == 0 ? "." : phase == 1 ? ".." : "...";
         }
-        float bottom = rect.yMin;
+
+        string speech = thinking || Time.time < until ? bubble.text : null;
+        string title = label.text;
+        if (lastLabel != title || lastSpeech != speech)
+        {
+            lastLabel = title;
+            lastSpeech = speech;
+            caption.text = string.IsNullOrEmpty(speech) ? lastLabel : lastLabel + "\n" + speech;
+        }
+        Vector2 canvas = ((RectTransform)box.parent).rect.size;
+        float width = Mathf.Min(caption.preferredWidth + 20, Mathf.Min(canvas.x - 8, 380));
+        if (box.sizeDelta.x != width) box.sizeDelta = new Vector2(width, box.sizeDelta.y);
+        float height = caption.preferredHeight + 10;
+        var point = game.view.WorldToViewportPoint(Head.position + Vector3.up * (Head.lossyScale.y * .5f + .11f));
+        var rect = new Rect(Mathf.Clamp(point.x * canvas.x - width / 2, 4, canvas.x - width - 4),
+            point.y * canvas.y, width, height);
+
+        // Lift overlapping captions together with their speech, keeping the head's x.
         for (int i = 0; i < occupied.Count; i++)
         {
             if (!rect.Overlaps(occupied[i])) continue;
-            rect.y = occupied[i].yMax;
-            i = -1; // The new position may overlap an earlier caption.
+            rect.y = occupied[i].yMax + 4;
+            i = -1;
         }
+        // If the stack reaches the top, look for room below it instead.
+        if (rect.yMax > canvas.y - 4)
+        {
+            rect.y = canvas.y - height - 4;
+            for (int i = 0; i < occupied.Count; i++)
+            {
+                if (!rect.Overlaps(occupied[i])) continue;
+                rect.y = occupied[i].yMin - height - 4;
+                i = -1;
+            }
+        }
+        rect.y = Mathf.Max(4, rect.y);
         occupied.Add(rect);
-        if (rect.yMin == bottom) return;
-        var point = view.WorldToViewportPoint(label.transform.position);
-        point.y += rect.yMin - bottom;
-        var shift = view.ViewportToWorldPoint(point) - label.transform.position;
-        label.transform.position += shift;
-        bubble.transform.position += shift;
-    }
-
-    private Rect CaptionRect(TextMesh text)
-    {
-        var bounds = text.GetComponent<Renderer>().localBounds;
-        Vector2 min = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.min));
-        Vector2 max = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.max));
-        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        box.sizeDelta = rect.size;
+        box.anchoredPosition = rect.position;
     }
 }

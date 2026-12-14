@@ -8,6 +8,18 @@ public static class TeamBuildingCastMenu
 {
     private const string Folder = "Assets/TeamBuilding/Cast";
 
+    [MenuItem("Team Building/Generate Day 0 assets")]
+    public static void GenerateDayZero()
+    {
+        const string path = Folder + "/Greg.asset";
+        var greg = AssetDatabase.LoadAssetAtPath<NpcDefinitionAsset>(path);
+        if (!greg) greg = ScriptableObject.CreateInstance<NpcDefinitionAsset>();
+        greg.CopyFrom(DayZeroContent.GregDefinition());
+        if (!AssetDatabase.Contains(greg)) AssetDatabase.CreateAsset(greg, path);
+        else EditorUtility.SetDirty(greg);
+        AssetDatabase.SaveAssets();
+    }
+
     [MenuItem("Team Building/Create Sample Cast Assets")]
     public static void CreateSampleCast()
     {

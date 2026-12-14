@@ -7,6 +7,7 @@ using UnityEngine;
 /// <summary>One NPC's reply to an event, after the Director picked them to respond.</summary>
 public sealed class NpcReply
 {
+    public string ThreadId;
     public string ActorId;
     /// <summary>The kind of event being answered. A reply to a Text is itself a text in the same chat.</summary>
     public SocialEventKind EventKind;
@@ -22,6 +23,7 @@ public sealed class NpcReply
 /// rules, gates which facts each responder may reveal, then asks each responder for one short reply.
 /// </summary>
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(-100)]
 public sealed class SocialDirector : MonoBehaviour
 {
     [Header("Wiring")]
@@ -49,6 +51,7 @@ public sealed class SocialDirector : MonoBehaviour
     public event Action<SocialEvent> Submitted;
     public string Scene { get => scene; set => scene = value; }
     public string Situation { get => situation; set => situation = value; }
+    private bool Arrival => situation == NpcPromptBuilder.ArrivalSituation;
     public bool JobInProgress { get => jobInProgress; set => jobInProgress = value; }
     public bool IsBusy { get; private set; }
     public string LastError { get; private set; }
@@ -72,11 +75,19 @@ public sealed class SocialDirector : MonoBehaviour
     }
 
     /// <summary>Rebuilds the social state from the cast assets, resetting all feelings.</summary>
-    public void BuildGraph()
+    public SocialGraph FreshGraph(IEnumerable<NpcDefinition> definitions = null)
     {
         var assets = (cast ?? Array.Empty<NpcDefinitionAsset>()).Where(a => a != null).ToList();
-        Graph = new SocialGraph(TeamBuildingCast.PlayerId, assets.Select(a => a.ToDefinition()));
-        foreach (var asset in assets) Graph.Set(asset.id, Graph.PlayerId, asset.StartingFeelings);
+        var graph = new SocialGraph(TeamBuildingCast.PlayerId, definitions ?? assets.Select(a => a.ToDefinition()));
+        foreach (var asset in assets) graph.Set(asset.id, graph.PlayerId, asset.StartingFeelings);
+        return graph;
+    }
+
+    public void BuildGraph() => UseGraph(FreshGraph());
+
+    public void UseGraph(SocialGraph graph)
+    {
+        Graph = graph;
         history.Clear();
         nextSequence = 1;
     }
@@ -111,16 +122,16 @@ public sealed class SocialDirector : MonoBehaviour
         var shared = history.Where(h => witnesses.All(id => DayOneRules.KnowsEvent(h, id)));
         string payload = DirectorProtocol.BuildPayload(Graph, socialEvent, shared.TakeLast(historyLength));
         // SendRequest reports every failure, including a refused start, through the error callback.
-        llm.SendRequest(payload, new[] { new ChatMessage("system", DirectorProtocol.BuildSystemPrompt(tuning)) },
+        llm.SendRequest(payload, new[] { new ChatMessage("system", DirectorProtocol.BuildSystemPrompt(tuning, Arrival)) },
             raw => OnDirectorReply(version, socialEvent, raw), error => { if (version == requestVersion) Fail(error); },
-            DirectorProtocol.ResponseFormat(Graph, socialEvent, tuning), this);
+            DirectorProtocol.ResponseFormat(Graph, socialEvent, tuning, Arrival), this);
     }
 
     private void OnDirectorReply(int version, SocialEvent socialEvent, string raw)
     {
         if (version != requestVersion || !IsBusy) return;
         if (llm.LastResponseHitTokenLimit) { Fail("The Director response was truncated. Raise Max Response Tokens on the LLMClient."); return; }
-        if (!DirectorProtocol.TryParse(raw, Graph, socialEvent, tuning, out var result, out var error))
+        if (!DirectorProtocol.TryParse(raw, Graph, socialEvent, tuning, out var result, out var error, Arrival))
         {
             Fail("Director response rejected: " + error + "\n" + raw);
             return;
@@ -149,8 +160,12 @@ public sealed class SocialDirector : MonoBehaviour
         IReadOnlyList<string> actions = socialEvent.Kind == SocialEventKind.Text
             ? Array.Empty<string>()
             : ActionPolicy.Allowed(feelings, socialEvent.Kind, hot != null, jobInProgress, tuning);
-        Willingness? willingness = jobInProgress ? JobWillingness(npcId, true, AgendaFit?.Invoke(npcId) ?? 0) : (Willingness?)null;
+        Willingness? willingness = jobInProgress && socialEvent.Kind != SocialEventKind.Text ? JobWillingness(npcId, true, AgendaFit?.Invoke(npcId) ?? 0) : (Willingness?)null;
         string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, willingness, playerName, scene, actions, situation);
+        if (socialEvent.GuessCorrect.HasValue)
+            system += socialEvent.GuessCorrect.Value
+                ? "\nThe player caught the lie. React without adding details."
+                : "\nThe quoted statement is TRUE. The player guessed wrong. React without adding details.";
         string user = Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
             recent_history = history.Where(h => DayOneRules.KnowsEvent(h, npcId)).TakeLast(historyLength).Select(h => new
@@ -181,15 +196,18 @@ public sealed class SocialDirector : MonoBehaviour
                     response = NPCResponse.TryParse(Newtonsoft.Json.JsonConvert.SerializeObject(new { action_type = (string)null, response.action, response.dialogue }),
                         true, out var coerced, out _) ? coerced : response;
                 }
+                if (Arrival)
+                    response.dialogue = DayZeroContent.GuardReply(npcId, socialEvent.Content, response.dialogue);
                 FactGate.Commit(Graph, npcId, allowed);
                 bool texting = socialEvent.Kind == SocialEventKind.Text;
                 var replyWitnesses = texting
                     ? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId).Distinct()
                     : ReplyWitnesses?.Invoke(npcId) ?? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId);
                 var replyEvent = new SocialEvent(NextSequence(), texting ? SocialEventKind.Text : SocialEventKind.Dialogue,
-                    npcId, null, response.dialogue, replyWitnesses);
+                    npcId, null, response.dialogue, replyWitnesses, threadId: socialEvent.ThreadId);
                 Remember(replyEvent);
                 var reply = new NpcReply { ActorId = socialEvent.ActorId, EventKind = socialEvent.Kind, NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
+                reply.ThreadId = socialEvent.ThreadId;
                 if (debugLogs) Debug.Log($"[SOCIAL REPLY] {npc.DisplayName} ({response.action_type ?? "null"}): {response.dialogue}\nAction: {response.action}", this);
                 Replied?.Invoke(reply);
             }
@@ -208,17 +226,19 @@ public sealed class SocialDirector : MonoBehaviour
             if (version != requestVersion) return;
             Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}: {error}", this);
             RequestNextReply(version, socialEvent, result, queue);
-        }, ReplyFormat(actions), this);
+        }, ReplyFormat(actions, DayZeroContent.GuessReactions(socialEvent, npcId)), this);
     }
 
     /// <summary>The reply schema with action_type limited to what <see cref="ActionPolicy"/> allows (plus null).</summary>
-    private static Newtonsoft.Json.Linq.JObject ReplyFormat(IReadOnlyList<string> actions)
+    private static Newtonsoft.Json.Linq.JObject ReplyFormat(IReadOnlyList<string> actions, IReadOnlyList<string> reactions)
     {
         var format = NPCResponse.ExecutionResponseFormat();
         var options = new Newtonsoft.Json.Linq.JArray();
         foreach (var action in actions) options.Add(action);
         options.Add(Newtonsoft.Json.Linq.JValue.CreateNull());
         format["json_schema"]["schema"]["properties"]["action_type"]["enum"] = options;
+        if (reactions != null)
+            format["json_schema"]["schema"]["properties"]["dialogue"]["enum"] = new Newtonsoft.Json.Linq.JArray(reactions);
         return format;
     }
 

@@ -31,6 +31,8 @@ namespace TeamBuilding.Social
         public string ActorId { get; }
         /// <summary>The NPC the event is aimed at or about (the one shoved, given food, shown evidence, addressed). May be null.</summary>
         public string TargetId { get; }
+        public string ThreadId { get; }
+        public bool? GuessCorrect { get; }
         /// <summary>Spoken words, or a short description of a physical act.</summary>
         public string Content { get; }
         public string EvidenceId { get; }
@@ -40,13 +42,16 @@ namespace TeamBuilding.Social
         public IReadOnlyList<string> WitnessIds { get; }
 
         public SocialEvent(int sequence, SocialEventKind kind, string actorId, string targetId, string content,
-            IEnumerable<string> witnessIds, string evidenceId = null, ClueInfo clue = null)
+            IEnumerable<string> witnessIds, string evidenceId = null, ClueInfo clue = null, string threadId = null,
+            bool? guessCorrect = null)
         {
             if (clue != null) evidenceId = clue.Id;
             Clue = clue;
             if (string.IsNullOrWhiteSpace(actorId)) throw new ArgumentException("An event needs an actor.", nameof(actorId));
             Sequence = sequence;
             Kind = kind;
+            ThreadId = threadId;
+            GuessCorrect = guessCorrect;
             ActorId = actorId;
             TargetId = string.IsNullOrWhiteSpace(targetId) || targetId == actorId ? null : targetId;
             Content = content ?? string.Empty;

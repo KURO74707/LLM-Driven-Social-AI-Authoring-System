@@ -52,6 +52,8 @@ namespace TeamBuilding.Social
         public TutorialStep Current => Index < steps.Count ? steps[Index] : null;
         public bool IsComplete => Index >= steps.Count;
         public string Hint => Current?.Hint ?? string.Empty;
+        public int Remaining(PlayerAction action) => steps.Skip(Index)
+            .Where(s => s.Waits == action).Sum(s => s.Count) - (Current?.Waits == action ? progress : 0);
         public event Action<TutorialStep> Completed;
 
         public TutorialTracker(IEnumerable<TutorialStep> steps) => this.steps = (steps ?? Enumerable.Empty<TutorialStep>()).ToList();

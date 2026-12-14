@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0382962205e45314b84dce8750734a1b, type: 3}
   m_Name: DayOne
   m_EditorClassIdentifier: Assembly-CSharp::DayOneAsset
+  art: {fileID: 11400000, guid: 736025c334817054c9e74a2c9675e110, type: 2}
   tuning:
     WalkSpeed: 5
     LookSensitivity: 0.14
@@ -28,6 +29,7 @@ MonoBehaviour:
     FaceRange: 4
     AvoidDistance: 6
     SpeechSeconds: 4
+    ConversationTurnSeconds: 0.3
     PickupRange: 2
     JobStartRange: 5
     PushTolerance: 0.85

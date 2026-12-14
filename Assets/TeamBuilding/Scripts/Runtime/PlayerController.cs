@@ -58,7 +58,7 @@ public sealed class PlayerController : MonoBehaviour
         Pushing = false;
         if (map["Debug"].WasPressedThisFrame()) game.debugPanel.Toggle();
         if (!game.Running) return;
-        if (map["App"].WasPressedThisFrame()) game.app.Toggle();
+        if (!game.Chat.IsOpen && map["App"].WasPressedThisFrame()) game.app.Toggle();
         game.app.Prompt("");
         if (remaining > 0)
         {
@@ -67,23 +67,30 @@ public sealed class PlayerController : MonoBehaviour
             PlaceCamera();
             return;
         }
-        if (game.app.IsOpen) return;
+        if (game.app.IsOpen || game.Intro && game.Intro.Choosing) return;
 
         var look = map["Look"].ReadValue<Vector2>() * Rules.LookSensitivity;
         transform.Rotate(0, look.x, 0);
         pitch = Mathf.Clamp(pitch - look.y, IslandTuning.MinPitch, IslandTuning.MaxPitch);
+        if (game.Chat.IsOpen || map["Talk"].WasPressedThisFrame())
+        {
+            PlaceCamera();
+            game.Chat.HandleInput(map);
+            return;
+        }
         var move = map["Move"].ReadValue<Vector2>();
         velocity = motor.isGrounded ? -1 : velocity - Rules.Gravity * Time.deltaTime;
         motor.Move((transform.TransformDirection(move.x, 0, move.y) * Rules.WalkSpeed + Vector3.up * velocity) * Time.deltaTime);
 
         PlaceCamera();
         var npc = game.senses.InteractionTarget();
-        if (npc && map["Shove"].WasPressedThisFrame())
+        if (npc && (!game.Intro || !game.Intro.Seated) && map["Shove"].WasPressedThisFrame())
         {
             game.events.Post(SocialEventKind.Shove, GameSession.Player, npc.Id);
             npc.Knock(transform);
         }
         bool use = map["Interact"].WasPressedThisFrame();
+        if (game.Intro && game.Intro.AtTent(use)) return;
         var clue = game.pickups.FirstOrDefault(p => p.gameObject.activeSelf &&
             Vector3.Distance(p.transform.position, transform.position) <= Rules.PickupRange);
         if (clue)
@@ -91,13 +98,13 @@ public sealed class PlayerController : MonoBehaviour
             game.app.Prompt("E: pick up  /  " + clue.clue.displayName);
             if (use) clue.Collect(game.inventory);
         }
-        else if (game.job.PlayerPoint())
+        else if ((!game.Intro || game.Intro.CanPush) && game.job.PlayerPoint())
         {
             Pushing = map["Push"].IsPressed();
             game.app.Prompt(Pushing ? "Pushing  /  Release E to stop" : "Hold E to push");
             if (Pushing) game.job.Begin();
         }
-        else if (npc)
+        else if (npc && (!game.Intro || !game.Intro.Seated))
         {
             bool following = npc.Behavior == NpcBehavior.Follow;
             bool invite = !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
