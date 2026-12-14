@@ -6,20 +6,17 @@ using UnityEngine.UI;
 public sealed partial class CompanyApp
 {
     private RectTransform turnsPanel;
-    private Text turnTitle, verdict, narration, muffled, reactions;
+    private Text turnTitle, verdict, reactions;
     private Button pass, next;
     private readonly Button[] choices = new Button[3];
-    private float hideNarration;
 
     private void BuildArrival()
     {
         timer.rectTransform.sizeDelta = new Vector2(368, 84);
         timer.fontSize = 18;
         progress.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(18, -94);
-        narration = Caption(566);
-        muffled = Caption(478);
-        turnsPanel = Panel(screen, 20, 283, 575, 350, Ink);
-        reactions = Label(Panel(turnsPanel, 608, 142, 575, 208, Ink), "", 18, 10, 539, 188);
+        turnsPanel = Panel(screen, 680, 40, 575, 350, Ink);
+        reactions = Label(Panel(turnsPanel, 0, 362, 575, 208, Ink), "", 18, 10, 539, 188);
         turnTitle = Label(turnsPanel, "", 18, 8, 540, 48, 21);
         turnTitle.color = Mint;
         for (int i = 0; i < choices.Length; i++)
@@ -32,29 +29,6 @@ public sealed partial class CompanyApp
         pass = Button(turnsPanel, "Pass remaining turns", 298, 284, 259, () => game.Intro.NextTurn(true));
         turnsPanel.gameObject.SetActive(false);
     }
-
-    private Text Caption(int y)
-    {
-        var bar = Panel(hud, 0, y, 676, 80, Ink);
-        var t = Label(bar, "", 15, 0, 646, 80);
-        t.fontStyle = FontStyle.Italic;
-        bar.gameObject.SetActive(false);
-        return t;
-    }
-
-    public void Narrate(string text, bool? distant = null)
-    {
-        var label = distant.HasValue ? muffled : narration;
-        label.text = distant == true ? "(muffled)  " + text : text;
-        label.color = distant == true ? new Color(1, 1, 1, .37f) : Paper;
-        label.transform.parent.gameObject.SetActive(true);
-        if (!distant.HasValue) hideNarration = Time.time + game.Rules.SpeechSeconds;
-    }
-
-    public void EndArgument() => muffled.transform.parent.gameObject.SetActive(false);
-
-    public void Spoken(string id, string text) =>
-        Append(NameOf(id), text, id == GameSession.Player ? Mint : game.Body(id).label.color);
 
     public void Tutorial(string value)
     {
@@ -108,7 +82,7 @@ public sealed partial class CompanyApp
         next.GetComponentInChildren<Text>().text = last ? "Finish" : "Next";
     }
 
-    private void DinnerReply(NpcReply reply)
+    public void DinnerReply(NpcReply reply)
     {
         reactions.transform.parent.gameObject.SetActive(true);
         if (reactions.text.Length > 0) reactions.text += "\n\n";
@@ -123,7 +97,6 @@ public sealed partial class CompanyApp
 
     private void UpdateArrival()
     {
-        if (Time.time > hideNarration) narration.transform.parent.gameObject.SetActive(false);
         var keyboard = Keyboard.current;
         if (!game.Intro.Choosing || IsOpen || keyboard == null) return;
         if (keyboard.digit1Key.wasPressedThisFrame) game.Intro.Guess(0);
@@ -135,6 +108,7 @@ public sealed partial class CompanyApp
     {
         CursorMode(true);
         screen.gameObject.SetActive(false);
+        keys.gameObject.SetActive(false);
         var black = Panel(screen.parent, 0, 0, 0, 0, Color.black);
         black.anchorMin = Vector2.zero;
         black.anchorMax = Vector2.one;

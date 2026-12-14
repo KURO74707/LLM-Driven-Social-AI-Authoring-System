@@ -107,6 +107,17 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void TalkLessonTeachesEnterAndKeepsTheAuditOutOfStageDirections()
+        {
+            var talk = DayZeroContent.Steps().Single(s => s.Waits == PlayerAction.Talked);
+            Assert.That(talk.Hint, Does.Contain("Enter").And.Not.Contain("Tab"));
+            var cue = DayZeroContent.Beats().Single(b => b.StageCue == "alex_greg_argue");
+            Assert.That(cue.Text, Does.Not.Contain("audit"));
+            Assert.That(DayZeroContent.ArgumentLine, Does.Contain("audit"));
+            Assert.That(new IslandTuning().ConversationTurnSeconds, Is.EqualTo(.3f));
+        }
+
+        [Test]
         public void TutorialAdvancesInOrderAndCountsRepeats()
         {
             var tracker = new TutorialTracker(DayZeroContent.Steps());

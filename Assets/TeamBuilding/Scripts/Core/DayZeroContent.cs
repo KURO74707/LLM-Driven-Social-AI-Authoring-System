@@ -19,7 +19,7 @@ namespace TeamBuilding.Social
         public const string Evening = "Stay near the fire. Listen to the conversations around you.";
         public const string NoNotes = "Nobody's made up their mind about you yet.";
         public const string Deflection = "Tomorrow, champ! No shop talk on the island.";
-        public const string AppIntro = "Talk out loud to people nearby. Choose a name below, then type a line.";
+        public const string ArgumentLine = "...not the place for the audit, Greg.";
         public const string AskAnother = "Choose a different coworker for your second request.";
         public const string RightGuess = "Right! You caught the lie.";
         public const string WrongGuess = "Wrong. That one was true.";
@@ -109,8 +109,8 @@ namespace TeamBuilding.Social
             new TutorialStep("walk", PlayerAction.Moved, "WASD to walk to the beach camp."),
             new TutorialStep("look", PlayerAction.LookedAround, "Move the mouse to look around."),
             new TutorialStep("open_app", PlayerAction.OpenedApp, "Your phone buzzed. Press Tab to open the company app."),
-            new TutorialStep("talk", PlayerAction.Talked, "Walk up to the team. Tab / Talk  •  Pick two names in turn. Ask for help in 15 words or less.", 2),
-            new TutorialStep("push", PlayerAction.Pushed, "Tab closes the app. Find the crate on the way to camp. Hold E on a yellow pad."),
+            new TutorialStep("talk", PlayerAction.Talked, "Look at a coworker and press Enter to talk. Ask two to help carry supplies (15 words max).", 2),
+            new TutorialStep("push", PlayerAction.Pushed, "Hold E on a yellow pad to carry the supply crate together."),
             new TutorialStep("notice_slacker", PlayerAction.NoticedSlacker, "Someone stopped working while you weren't looking. Turn around."),
             new TutorialStep("read_dm", PlayerAction.ReadDm, "Tab / Chats  •  Read Sam's message when it arrives."),
             new TutorialStep("reply_dm", PlayerAction.RepliedDm, "Reply to Sam. DMs are private; nobody else sees them."),
@@ -129,7 +129,7 @@ namespace TeamBuilding.Social
             new StoryBeat("morgan_group", "reply_dm", 4, "morgan", BeatChannel.GroupChat, "Reminder that some of us actually carried the crate today. 🙂"),
             new StoryBeat("priya_dm", "group", 6, "priya", BeatChannel.DirectMessage, "Quick private q: has Greg said anything to you about tomorrow? Just checking."),
             new StoryBeat("dinner", "group", 20, null, BeatChannel.Stage, "Dinner by the fire.", "move_to_dinner"),
-            new StoryBeat("audit_argument", "icebreaker", 3, null, BeatChannel.Stage, "Alex and Greg argue quietly at the edge of the firelight: \"...not the place for the audit, Greg.\"", "alex_greg_argue"),
+            new StoryBeat("audit_argument", "icebreaker", 3, null, BeatChannel.Stage, "Alex and Greg argue quietly at the edge of the firelight.", "alex_greg_argue"),
             new StoryBeat("rope_gear", "icebreaker", 10, null, BeatChannel.Stage, "Someone is crouched by the trust-fall rope gear near the supply tent, then walks off into the dark.", "rope_gear_figure"),
             new StoryBeat("greg_night", "icebreaker", 25, Greg, BeatChannel.DirectMessage, "Big news tomorrow after the trust fall. Keep it under your hat, champ. 🤫")
         };

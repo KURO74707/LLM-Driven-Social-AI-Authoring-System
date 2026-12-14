@@ -138,7 +138,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         if (Step == PlayerAction.Pushed && game.job.State.PlayerPushSeconds >= tuning.PushSeconds &&
             game.job.State.EverContributed.Contains(helper.Id)) tracker.Report(PlayerAction.Pushed);
         foreach (var beat in beats.Due(game.Seconds)) Play(beat);
-        if (Step == PlayerAction.GuessedIcebreaker && dinner && !Choosing && !game.app.IsOpen &&
+        if (Step == PlayerAction.GuessedIcebreaker && dinner && !Choosing && !game.app.IsOpen && !game.Chat.IsOpen &&
             PerceptionService.Distance(player, fire) <= tuning.FireRadius &&
             game.bodies.All(b => game.senses.Heard(b.transform) && b.agent.remainingDistance <= tuning.SeatTolerance && !b.agent.pathPending))
             BeginTurns();
@@ -162,8 +162,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         switch (beat.Channel)
         {
             case BeatChannel.Say:
-                game.Body(id).Speak(text);
-                game.app.Spoken(id, text);
+                game.Chat.Say(game.Body(id), text);
                 game.events.Post(SocialEventKind.Dialogue, id, words: text);
                 break;
             case BeatChannel.GroupChat:
@@ -190,7 +189,7 @@ public sealed class DayZeroDirector : MonoBehaviour
                         RenderSettings.ambientLight = new Color(.24f, .28f, .43f);
                         RenderSettings.fogColor = game.view.backgroundColor = new Color(.07f, .11f, .19f);
                         for (int i = 0; i < game.bodies.Length; i++) game.bodies[i].WalkTo(seats[i], fire);
-                        game.app.Narrate(text);
+                        game.Chat.Narrate(text);
                         break;
                     case "alex_greg_argue": StartCoroutine(Argument(text)); break;
                     case "rope_gear_figure": StartCoroutine(Figure(text)); break;
@@ -208,12 +207,9 @@ public sealed class DayZeroDirector : MonoBehaviour
         yield return null;
         yield return new WaitUntil(() => !alex.agent.pathPending && !greg.agent.pathPending &&
             alex.agent.remainingDistance <= tuning.SeatTolerance && greg.agent.remainingDistance <= tuning.SeatTolerance);
-        for (float t = 0; t < tuning.ArgumentSeconds; t += Time.deltaTime)
-        {
-            game.app.Narrate(text, !game.senses.Heard(alex.transform));
-            yield return null;
-        }
-        game.app.EndArgument();
+        if (game.senses.Watched(alex) && game.senses.Watched(greg)) game.Chat.Narrate(text);
+        game.Chat.Say(alex, DayZeroContent.ArgumentLine);
+        yield return new WaitForSeconds(tuning.ArgumentSeconds);
         alex.WalkTo(seats[System.Array.IndexOf(game.bodies, alex)], fire);
         greg.WalkTo(seats[System.Array.IndexOf(game.bodies, greg)], fire);
     }
@@ -228,7 +224,7 @@ public sealed class DayZeroDirector : MonoBehaviour
             if (!seen && game.senses.Watched(figure.transform, figure.transform.position + Vector3.up, out _))
             {
                 seen = true;
-                game.app.Narrate(text);
+                game.Chat.Narrate(text);
             }
             yield return null;
         }
@@ -260,7 +256,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         for (int i = 0; i < current.Statements.Count; i++)
         {
             if (!Choosing) yield break;
-            speaker.Speak(current.Statements[i]);
+            game.Chat.Say(speaker, current.Statements[i]);
             game.app.Statement(i, current.Statements[i]);
             yield return new WaitForSeconds(tuning.StatementSeconds);
         }
@@ -276,7 +272,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         bool right = current.IsLie(index);
         if (!game.events.Post(SocialEventKind.Dialogue, GameSession.Player, current.NpcId, line, guessCorrect: right)) return;
         ready = false;
-        game.app.Spoken(GameSession.Player, line);
+        game.Chat.PlayerSpoke(current.NpcId, line);
         StartCoroutine(Result(right));
     }
 

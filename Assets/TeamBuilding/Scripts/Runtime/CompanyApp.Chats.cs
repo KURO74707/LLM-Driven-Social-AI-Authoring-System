@@ -18,7 +18,7 @@ public sealed partial class CompanyApp
 
     private void BuildChats()
     {
-        unread = Label(Panel(hud, 414, 714, 175, 46, Slate), "", 12, 0, 155, 46, 18);
+        unread = Label(Panel(keys, 420, 0, 175, 46, Slate), "", 12, 0, 155, 46, 18);
         unread.color = Mint;
         threads = Box(phone, "Threads", 22, 144, 482, 540);
         int y = 0;
@@ -31,7 +31,7 @@ public sealed partial class CompanyApp
             y += 58;
         }
         conversation = Box(phone, "Messages", 22, 132, 482, 385);
-        back = Button(conversation, "", 0, 0, 482, () => Page(3)).GetComponentInChildren<Text>();
+        back = Button(conversation, "", 0, 0, 482, () => Page(0)).GetComponentInChildren<Text>();
         var mask = Panel(conversation, 0, 58, 482, 322, Slate);
         mask.gameObject.AddComponent<RectMask2D>();
         chatScroll = mask.gameObject.AddComponent<ScrollRect>();
@@ -62,7 +62,7 @@ public sealed partial class CompanyApp
     {
         int total = game.Inbox.TotalUnread;
         unread.text = total > 0 ? $"TAB   •   {total} unread" : "TAB   /   Offsite";
-        tabs[3].GetComponentInChildren<Text>(true).text = total > 0 ? $"Chats ({total})" : "Chats";
+        tabs[0].GetComponentInChildren<Text>(true).text = total > 0 ? $"Chats ({total})" : "Chats";
         foreach (var pair in titles)
         {
             var t = pair.Key;
@@ -73,7 +73,7 @@ public sealed partial class CompanyApp
     private void ShowChats()
     {
         thread = null;
-        threads.gameObject.SetActive(page == 3);
+        threads.gameObject.SetActive(page == 0);
         conversation.gameObject.SetActive(false);
         mentions.gameObject.SetActive(false);
     }

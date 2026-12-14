@@ -58,7 +58,7 @@ public sealed class PlayerController : MonoBehaviour
         Pushing = false;
         if (map["Debug"].WasPressedThisFrame()) game.debugPanel.Toggle();
         if (!game.Running) return;
-        if (map["App"].WasPressedThisFrame()) game.app.Toggle();
+        if (!game.Chat.IsOpen && map["App"].WasPressedThisFrame()) game.app.Toggle();
         game.app.Prompt("");
         if (remaining > 0)
         {
@@ -72,6 +72,12 @@ public sealed class PlayerController : MonoBehaviour
         var look = map["Look"].ReadValue<Vector2>() * Rules.LookSensitivity;
         transform.Rotate(0, look.x, 0);
         pitch = Mathf.Clamp(pitch - look.y, IslandTuning.MinPitch, IslandTuning.MaxPitch);
+        if (game.Chat.IsOpen || map["Talk"].WasPressedThisFrame())
+        {
+            PlaceCamera();
+            game.Chat.HandleInput(map);
+            return;
+        }
         var move = map["Move"].ReadValue<Vector2>();
         velocity = motor.isGrounded ? -1 : velocity - Rules.Gravity * Time.deltaTime;
         motor.Move((transform.TransformDirection(move.x, 0, move.y) * Rules.WalkSpeed + Vector3.up * velocity) * Time.deltaTime);

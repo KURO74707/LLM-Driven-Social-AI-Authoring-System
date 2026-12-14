@@ -27,14 +27,23 @@ public sealed class PerceptionService : MonoBehaviour
 
     public bool Watched(Transform subject, Vector3 head, out Vector3 viewport)
     {
+        var listener = Observe(null, subject, head, out viewport);
+        return Perception.PlayerWatches(viewport.x, viewport.y, viewport.z,
+            listener.Distance, listener.HasLineOfSight, game.director.Tuning);
+    }
+
+    public Listener[] Listeners() =>
+        game.bodies.Select(n => Observe(n.Id, n.transform, n.Head.position, out _)).ToArray();
+
+    private Listener Observe(string id, Transform subject, Vector3 head, out Vector3 viewport)
+    {
         var view = game.view;
         var player = game.player.transform;
         viewport = view.WorldToViewportPoint(head);
         // The shoulder camera can see a strip of ground behind the avatar.
-        if (Vector3.Dot(player.forward, subject.position - player.position) < 0) return false;
-        bool clear = !Physics.Linecast(view.transform.position, head, mask, QueryTriggerInteraction.Ignore);
-        return Perception.PlayerWatches(viewport.x, viewport.y, viewport.z,
-            Distance(player, subject), clear, game.director.Tuning);
+        bool clear = Vector3.Dot(player.forward, subject.position - player.position) >= 0 &&
+            !Physics.Linecast(view.transform.position, head, mask, QueryTriggerInteraction.Ignore);
+        return new Listener(id, viewport.x, viewport.y, viewport.z, Distance(player, subject), clear);
     }
 
     public NpcBody InteractionTarget()

@@ -28,6 +28,7 @@ MonoBehaviour:
     FaceRange: 4
     AvoidDistance: 6
     SpeechSeconds: 4
+    ConversationTurnSeconds: 0.3
     PickupRange: 2
     JobStartRange: 5
     PushTolerance: 0.85

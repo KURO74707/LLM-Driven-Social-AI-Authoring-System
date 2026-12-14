@@ -18,6 +18,7 @@ public sealed class GameSession : MonoBehaviour
     public Camera view;
     public DayZeroDirector Intro { get; private set; }
     public ChatInbox Inbox { get; private set; }
+    public ProximityChatBox Chat { get; private set; }
     public readonly EvidenceInventory inventory = new();
     private readonly List<Rect> visibleLabels = new();
     public LineBudget Budget { get; private set; }
@@ -33,6 +34,7 @@ public sealed class GameSession : MonoBehaviour
     private void Awake()
     {
         Intro = GetComponent<DayZeroDirector>();
+        Chat = gameObject.AddComponent<ProximityChatBox>();
         Inbox = new ChatInbox(Player, bodies.Select(b => b.Id));
         if (Intro) Intro.Initialize(this);
         else director.Situation = NpcPromptBuilder.AfterDeathSituation;
@@ -52,10 +54,10 @@ public sealed class GameSession : MonoBehaviour
             return;
         }
         var speaker = Body(reply.NpcId);
-        speaker.Respond(reply);
         // The player may have moved since the event that prompted the reply.
-        if (Perception.CanHear(PerceptionService.Distance(player.transform, speaker.transform), director.Tuning))
-            app.Reply(reply);
+        var heard = Chat.Heard(speaker, Player, reply.Response.dialogue);
+        speaker.Respond(reply, heard);
+        if (Intro && Intro.Choosing && heard?.Kind == ChatLineKind.Spoken) app.DinnerReply(reply);
     }
 
     public void Begin(string input)
