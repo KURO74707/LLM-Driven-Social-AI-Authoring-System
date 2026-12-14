@@ -41,7 +41,7 @@ namespace TeamBuilding.Social
         {
             if (Full)
             {
-                int index = items.FindIndex(x => x.Kind != SocialEventKind.Dialogue &&
+                int index = items.FindIndex(x => !x.IsWords &&
                     !(x.Kind == SocialEventKind.ShowEvidence && !string.IsNullOrWhiteSpace(x.Content)));
                 if (index < 0) return false;
                 items.RemoveAt(index);

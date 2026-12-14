@@ -13,7 +13,9 @@ namespace TeamBuilding.Social
         Shove,
         StepBetween,
         ShowEvidence,
-        LogConcern
+        LogConcern,
+        /// <summary>A phone message. Witnesses are the chat's members, not whoever is nearby.</summary>
+        Text
     }
 
     /// <summary>
@@ -56,6 +58,9 @@ namespace TeamBuilding.Social
         /// <summary>Pride applies when someone other than the listener and the actor saw it.</summary>
         public bool IsPublicFor(string listenerId) => WitnessIds.Any(id => id != listenerId);
 
+        /// <summary>Words someone said or typed (as opposed to a physical act).</summary>
+        public bool IsWords => Kind == SocialEventKind.Dialogue || Kind == SocialEventKind.Text;
+
         public string Describe()
         {
             switch (Kind)
@@ -69,6 +74,7 @@ namespace TeamBuilding.Social
                 case SocialEventKind.ShowEvidence:
                     string shown = Clue == null ? EvidenceId : Clue.DisplayName + " (" + Clue.Description + ")";
                     return "[shows " + (TargetId ?? "the group") + " evidence: " + shown + "]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
+                case SocialEventKind.Text: return "[text message] " + Content;
                 case SocialEventKind.LogConcern: return "[logs an HR concern about " + (TargetId ?? "someone") + "]";
                 default: return Content;
             }

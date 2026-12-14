@@ -259,7 +259,7 @@ Return ONLY the JSON object described by the schema.";
             if (towardActor.Anger < tuning.HotButtonMinAngerDelta) return false;
             string normalizedQuote = Normalize(quote);
             if (normalizedQuote.Length == 0) return false;
-            string source = Normalize(e.Kind == SocialEventKind.Dialogue ? e.Content : e.Describe() + " " + e.Content);
+            string source = Normalize(e.IsWords ? e.Content : e.Describe() + " " + e.Content);
             return (" " + source + " ").Contains(" " + normalizedQuote + " ");
         }
 

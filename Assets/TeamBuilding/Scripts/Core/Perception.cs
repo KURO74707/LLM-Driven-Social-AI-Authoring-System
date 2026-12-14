@@ -27,9 +27,13 @@ namespace TeamBuilding.Social
         public static bool CanSee(float distance, bool hasLineOfSight, SocialTuning tuning) =>
             hasLineOfSight && distance >= 0 && distance <= (tuning ?? new SocialTuning()).SightRadius;
 
-        /// <summary>Dialogue is heard within earshot. Every other event kind is seen.</summary>
+        /// <summary>
+        /// Dialogue is heard within earshot. Text messages aren't perceived by proximity at all: their witnesses
+        /// are the chat's members (see <see cref="ChatInbox"/>). Every other event kind is seen.
+        /// </summary>
         public static bool Perceives(Observer observer, SocialEventKind kind, SocialTuning tuning) =>
-            kind == SocialEventKind.Dialogue
+            kind == SocialEventKind.Text ? false
+            : kind == SocialEventKind.Dialogue
                 ? CanHear(observer.Distance, tuning)
                 : CanSee(observer.Distance, observer.HasLineOfSight, tuning);
 

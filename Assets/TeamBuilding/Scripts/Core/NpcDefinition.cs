@@ -89,6 +89,10 @@ namespace TeamBuilding.Social
                             throw new ArgumentException($"{id}'s fact '{fact.Id}' requires unknown fact '{required}'.");
         }
 
+        /// <summary>The same person with a different fact sheet (e.g. Day 0, before anything happened).</summary>
+        public NpcDefinition WithFacts(IEnumerable<Fact> facts, string fearLie = null) => new NpcDefinition(Id, DisplayName, Role, Persona, Agenda,
+            Traits, Status, HotButtons, facts, fearLie ?? FearLie, FearMakesLie);
+
         public bool HasHotButton(string hotButtonId) => HotButtons.Any(button => button.Id == hotButtonId);
     }
 }

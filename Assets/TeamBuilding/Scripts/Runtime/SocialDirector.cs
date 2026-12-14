@@ -8,6 +8,8 @@ using UnityEngine;
 public sealed class NpcReply
 {
     public string ActorId;
+    /// <summary>The kind of event being answered. A reply to a Text is itself a text in the same chat.</summary>
+    public SocialEventKind EventKind;
     public string NpcId;
     public string DisplayName;
     public NPCResponse Response;
@@ -28,6 +30,8 @@ public sealed class SocialDirector : MonoBehaviour
     [SerializeField] private string playerName = "Riley";
     [Tooltip("What is physically happening right now. NPCs only describe activities from this scene.")]
     [TextArea(2, 4)] [SerializeField] private string scene = NpcPromptBuilder.DefaultScene;
+    [Tooltip("Who everyone is and what has happened, for NPC prompts. Day 0 uses NpcPromptBuilder.ArrivalSituation.")]
+    [TextArea(2, 4)] [SerializeField] private string situation = NpcPromptBuilder.AfterDeathSituation;
     [Tooltip("A physical job is in progress, so NPCs may choose push.")]
     [SerializeField] private bool jobInProgress;
 
@@ -44,6 +48,7 @@ public sealed class SocialDirector : MonoBehaviour
     public Func<string, int> AgendaFit;
     public event Action<SocialEvent> Submitted;
     public string Scene { get => scene; set => scene = value; }
+    public string Situation { get => situation; set => situation = value; }
     public bool JobInProgress { get => jobInProgress; set => jobInProgress = value; }
     public bool IsBusy { get; private set; }
     public string LastError { get; private set; }
@@ -140,9 +145,12 @@ public sealed class SocialDirector : MonoBehaviour
         string hot = result.Updates.FirstOrDefault(u => u.NpcId == npcId)?.HotButton;
         var allowed = FactGate.Evaluate(Graph, npcId, hot != null);
         var feelings = Graph.IsActor(socialEvent.ActorId) && socialEvent.ActorId != npcId ? Graph.Get(npcId, socialEvent.ActorId) : Graph.TowardPlayer(npcId);
-        var actions = ActionPolicy.Allowed(feelings, socialEvent.Kind, hot != null, jobInProgress, tuning);
+        // Texting is not a physical act: a reply to a text can only keep the current behavior.
+        IReadOnlyList<string> actions = socialEvent.Kind == SocialEventKind.Text
+            ? Array.Empty<string>()
+            : ActionPolicy.Allowed(feelings, socialEvent.Kind, hot != null, jobInProgress, tuning);
         Willingness? willingness = jobInProgress ? JobWillingness(npcId, true, AgendaFit?.Invoke(npcId) ?? 0) : (Willingness?)null;
-        string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, willingness, playerName, scene, actions);
+        string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, willingness, playerName, scene, actions, situation);
         string user = Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
             recent_history = history.Where(h => DayOneRules.KnowsEvent(h, npcId)).TakeLast(historyLength).Select(h => new
@@ -150,9 +158,18 @@ public sealed class SocialDirector : MonoBehaviour
                 who = h.ActorId == Graph.PlayerId ? playerName : Graph.TryGetNpc(h.ActorId, out var a) ? a.DisplayName : h.ActorId,
                 what = h.Describe()
             }),
-            respond_to = socialEvent.Describe()
+            respond_to = socialEvent.Describe(),
+            channel = socialEvent.Kind == SocialEventKind.Text
+                ? "You are replying by text message on the company app. Write it like a text; action_type null."
+                : "You are speaking out loud."
         });
+        SendReply(version, socialEvent, result, queue, npcId, npc, allowed, actions, system, user, retried: false);
+    }
 
+    /// <summary>Asks one NPC for their reply. A malformed reply gets exactly one repair attempt with the parse error.</summary>
+    private void SendReply(int version, SocialEvent socialEvent, DirectorResult result, Queue<string> queue, string npcId,
+        NpcDefinition npc, IReadOnlyList<FactReveal> allowed, IReadOnlyList<string> actions, string system, string user, bool retried)
+    {
         llm.SendRequest(user, new[] { new ChatMessage("system", system) }, raw =>
         {
             if (version != requestVersion) return;
@@ -165,14 +182,26 @@ public sealed class SocialDirector : MonoBehaviour
                         true, out var coerced, out _) ? coerced : response;
                 }
                 FactGate.Commit(Graph, npcId, allowed);
-                var replyEvent = new SocialEvent(NextSequence(), SocialEventKind.Dialogue, npcId, null, response.dialogue,
-                    ReplyWitnesses?.Invoke(npcId) ?? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId));
+                bool texting = socialEvent.Kind == SocialEventKind.Text;
+                var replyWitnesses = texting
+                    ? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId).Distinct()
+                    : ReplyWitnesses?.Invoke(npcId) ?? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId);
+                var replyEvent = new SocialEvent(NextSequence(), texting ? SocialEventKind.Text : SocialEventKind.Dialogue,
+                    npcId, null, response.dialogue, replyWitnesses);
                 Remember(replyEvent);
-                var reply = new NpcReply { ActorId = socialEvent.ActorId, NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
+                var reply = new NpcReply { ActorId = socialEvent.ActorId, EventKind = socialEvent.Kind, NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
                 if (debugLogs) Debug.Log($"[SOCIAL REPLY] {npc.DisplayName} ({response.action_type ?? "null"}): {response.dialogue}\nAction: {response.action}", this);
                 Replied?.Invoke(reply);
             }
-            else Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}'s reply was rejected: {parseError}\n{raw}", this);
+            else if (!retried)
+            {
+                Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}'s reply was rejected ({parseError}). Asking once more.\n{raw}", this);
+                string repair = user + "\n\nYour previous answer was invalid: " + parseError
+                    + " Return ONLY the JSON object with action_type, action and dialogue.";
+                SendReply(version, socialEvent, result, queue, npcId, npc, allowed, actions, system, repair, retried: true);
+                return;
+            }
+            else Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}'s reply was rejected again: {parseError}\n{raw}", this);
             RequestNextReply(version, socialEvent, result, queue);
         }, error =>
         {

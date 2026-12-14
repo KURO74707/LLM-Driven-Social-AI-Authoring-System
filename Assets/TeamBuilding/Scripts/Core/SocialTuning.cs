@@ -59,6 +59,11 @@ namespace TeamBuilding.Social
         public float WorkAlongsideMinShare = 0.5f;     // share of the interval the player must have pushed to count as working alongside
         public float ReluctantWorkRate = 0.5f;         // reluctant NPCs push at half strength
 
+        // Day 0 -> Day 1 carry-over
+        public float CarryOverCap = 15f;           // max change per value carried into Day 1
+        public float CarryOverNoteThreshold = 5f;  // smaller changes get no end-of-day line
+        public int CarryOverMaxNotes = 3;
+
         // Day 1
         public int DayOneLineBudget = 8;
         public float DayOneTideSeconds = 360f;

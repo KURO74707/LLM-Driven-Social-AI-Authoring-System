@@ -10,16 +10,20 @@ namespace TeamBuilding.Social
     /// </summary>
     public static class NpcPromptBuilder
     {
+        public const string AfterDeathSituation = "You are stranded on an island with your coworkers after your manager Greg died during a trust fall.";
+        public const string ArrivalSituation = "You just arrived on a small island with your coworkers for a team-building retreat organized by your manager Greg. Nothing bad has happened. Nobody knows what tomorrow brings.";
+
         public const string DefaultScene = "Day 1, morning. Everyone is standing around the camp on the beach, still in shock. Nobody has started any work yet.";
 
         public static string Build(SocialGraph graph, string npcId, IReadOnlyList<FactReveal> allowed, string hotButtonHit,
-            Willingness? jobWillingness, string playerName, string scene = null, IReadOnlyList<string> allowedActions = null)
+            Willingness? jobWillingness, string playerName, string scene = null, IReadOnlyList<string> allowedActions = null,
+            string situation = null)
         {
             var npc = graph.GetNpc(npcId);
             var v = graph.TowardPlayer(npcId);
             string lead = string.IsNullOrWhiteSpace(playerName) ? "the acting team lead" : playerName + ", the acting team lead";
             var sb = new StringBuilder();
-            sb.AppendLine($"You are {npc.DisplayName}, {npc.Role}. You are stranded on an island with your coworkers after your manager Greg died during a trust fall. The player is {lead}.");
+            sb.AppendLine($"You are {npc.DisplayName}, {npc.Role}. {(string.IsNullOrWhiteSpace(situation) ? AfterDeathSituation : situation)} The player is {lead}.");
             sb.AppendLine("SCENE RIGHT NOW: " + (string.IsNullOrWhiteSpace(scene) ? DefaultScene : scene));
             sb.AppendLine("PERSONALITY: " + npc.Persona);
             sb.AppendLine("PRIVATE AGENDA (subtext only): " + npc.Agenda);
@@ -36,7 +40,7 @@ namespace TeamBuilding.Social
             }
 
             sb.AppendLine();
-            sb.AppendLine("WHAT YOU MAY SAY ABOUT GREG'S DEATH. These are the ONLY facts you can share. Never invent other facts, clues, alibis or confessions.");
+            sb.AppendLine("THE ONLY FACTS YOU MAY SHARE about Greg, work and anything that happened. Never invent other facts, clues, alibis, plans or confessions.");
             if (allowed == null || allowed.Count == 0) sb.AppendLine("- Nothing yet. Deflect, change the subject, or refuse.");
             else
                 foreach (var reveal in allowed)
@@ -67,7 +71,8 @@ namespace TeamBuilding.Social
             sb.AppendLine("TONE: dark office comedy. People act like it's a normal workday although it isn't. Be specific and in character.");
             sb.AppendLine("Reply with ONE short sentence, at most 20 words. Only speak for yourself. Never describe other people's actions as completed.");
             var actions = (allowedActions ?? new[] { NpcAction.Idle }).ToList();
-            sb.AppendLine("PHYSICAL ACTION: choose action_type from " + string.Join(", ", actions) + ", or JSON null to keep doing what you're doing. Talking is not an action: for an ordinary reply, choose null."
+            if (actions.Count == 0) sb.AppendLine("PHYSICAL ACTION: action_type must be JSON null.");
+            else sb.AppendLine("PHYSICAL ACTION: choose action_type from " + string.Join(", ", actions) + ", or JSON null to keep doing what you're doing. Talking is not an action: for an ordinary reply, choose null."
                 + (actions.Contains(NpcAction.Attack) ? " attack means shoving them; only do it if you are truly furious and say so." : ""));
             sb.Append("Return ONLY JSON with action_type, action (3-8 words describing your body language or movement) and dialogue.");
             return sb.ToString();
