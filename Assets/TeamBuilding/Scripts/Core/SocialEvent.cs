@@ -15,7 +15,9 @@ namespace TeamBuilding.Social
         ShowEvidence,
         LogConcern,
         /// <summary>A phone message. Witnesses are the chat's members, not whoever is nearby.</summary>
-        Text
+        Text,
+        /// <summary>Searching someone's belongings (Alex's snack stash, Priya's bag). TargetId = the owner.</summary>
+        Search
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ namespace TeamBuilding.Social
                     string shown = Clue == null ? EvidenceId : Clue.DisplayName + " (" + Clue.Description + ")";
                     return "[shows " + (TargetId ?? "the group") + " evidence: " + shown + "]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
                 case SocialEventKind.Text: return "[text message] " + Content;
+                case SocialEventKind.Search: return "[searches " + (TargetId == null ? "someone's" : TargetId + "'s") + " " + (string.IsNullOrWhiteSpace(Content) ? "belongings" : Content) + "]";
                 case SocialEventKind.LogConcern: return "[logs an HR concern about " + (TargetId ?? "someone") + "]";
                 default: return Content;
             }

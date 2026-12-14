@@ -30,6 +30,6 @@
 - [ ] Speech bubbles behind you aren't visible; the line still appears in the app if you were in earshot.
 - [ ] EditMode tests pass (43+).
 
-## 2. Days 2-3, campfire, gossip, boat vote, endings
+## 2. Days 2-3
 
-To be written next: Day 2 (SOS sign, C3 multitool in the snack stash, C4 incident report), evening campfire (fear decay, status spread, 5-line debrief), gossip when the player is away (reported knowledge from `KnowledgeRecord`), Day 3 boat push and vote, and the six endings from the design doc.
+Split into two specs: [phase-3-day2.md](phase-3-day2.md) (evening campfire, gossip, Day 2, run ledger) and `phase-3-day3.md` (Day 3, vote, endings, fact receipt).
