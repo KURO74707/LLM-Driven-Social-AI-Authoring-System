@@ -9,7 +9,7 @@ Week 1 of the design doc: the data model and rules behind the NPCs, and a multi-
 | `Scripts/Core` | `TeamBuilding.Core` (pure C#, no UnityEngine) | Relationship values, NPC definitions and fact sheets, social rules, fact gates, Director protocol, NPC prompt builder, the design-doc cast |
 | `Scripts/Runtime` | Assembly-CSharp | `NpcDefinitionAsset` (Inspector authoring), `SocialDirector` (LLM calls), `SocialSandboxPanel` (live graph + test console) |
 | `Scripts/Editor` | Assembly-CSharp-Editor | **Team Building > Create Sample Cast Assets** menu |
-| `Tests/EditMode` | `TeamBuilding.Core.Tests` | 27 NUnit tests for the rules, gates and Director parsing |
+| `Tests/EditMode` | `TeamBuilding.Core.Tests` | 33 NUnit tests for the rules, gates and Director parsing |
 
 ## Try it
 

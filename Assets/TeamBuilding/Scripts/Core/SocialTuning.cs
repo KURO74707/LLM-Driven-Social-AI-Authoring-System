@@ -45,6 +45,23 @@ namespace TeamBuilding.Social
         public float AvoidMinFear = 50f;
         public float AvoidMinAnger = 70f;
 
+        // Perception (metres)
+        public float HearingRadius = 8f;            // normal speaking voice
+        public float SightRadius = 20f;             // physical acts need line of sight too
+
+        // Autonomous NPC behavior
+        public float FearKeepAwayThreshold = 60f;   // fear tell: stays at least KeepAwayDistance from the player
+        public float KeepAwayDistance = 3f;
+
+        // Jobs
+        public float JobReportIntervalSeconds = 45f;   // how often the player's share of the work becomes a social event
+        public float WorkAlongsideMinShare = 0.5f;     // share of the interval the player must have pushed to count as working alongside
+        public float ReluctantWorkRate = 0.5f;         // reluctant NPCs push at half strength
+
+        // Day 1
+        public int DayOneLineBudget = 8;
+        public float DayOneTideSeconds = 360f;
+
         // Player input
         public int MaxWordsPerLine = 15;
         public int MaxResponders = 2;

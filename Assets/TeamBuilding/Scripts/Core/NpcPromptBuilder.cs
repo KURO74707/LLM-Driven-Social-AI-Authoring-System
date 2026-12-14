@@ -27,6 +27,8 @@ namespace TeamBuilding.Social
             sb.AppendLine("HOW YOU FEEL ABOUT THE PLAYER (never say numbers): " + Describe(v));
             foreach (var other in graph.Npcs.Where(n => n.Id != npcId))
                 sb.AppendLine($"HOW YOU FEEL ABOUT {other.DisplayName.ToUpperInvariant()}: " + Describe(graph.Get(npcId, other.Id)));
+            if (graph.KnowsPlayerSecret(npcId))
+                sb.AppendLine("YOU KNOW: the team lead was on Greg's layoff list too, so they had a motive. Use it if it suits you.");
             if (!string.IsNullOrEmpty(hotButtonHit))
             {
                 var button = npc.HotButtons.FirstOrDefault(b => b.Id == hotButtonHit);

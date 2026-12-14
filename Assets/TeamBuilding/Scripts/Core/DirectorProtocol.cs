@@ -104,7 +104,8 @@ Return ONLY the JSON object described by the schema.";
                     feelings_toward_actor = Feelings(graph.Get(npc.Id, e.ActorId)),
                     feelings_toward_target = e.TargetId != null && e.TargetId != npc.Id && graph.IsActor(e.TargetId)
                         ? Feelings(graph.Get(npc.Id, e.TargetId)) : null,
-                    is_target = e.TargetId == npc.Id
+                    is_target = e.TargetId == npc.Id,
+                    knows_player_was_on_layoff_list = graph.KnowsPlayerSecret(npc.Id)
                 };
             }).ToList();
 
@@ -296,7 +297,11 @@ Return ONLY the JSON object described by the schema.";
             var changes = new List<AppliedChange>();
             if (e.Kind == SocialEventKind.ShowEvidence)
                 foreach (var witness in ScoredWitnesses(graph, e))
+                {
+                    // Everyone who sees the clue learns what it shows; fact gates count it only for the person it was shown to.
                     if (e.TargetId == null || e.TargetId == witness) graph.MarkEvidenceShown(witness, e.EvidenceId);
+                    if (e.Clue != null && e.Clue.RevealsPlayerSecret) graph.MarkKnowsPlayerSecret(witness);
+                }
 
             foreach (var update in result.Updates)
             {
