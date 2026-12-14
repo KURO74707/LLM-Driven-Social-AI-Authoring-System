@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TeamBuilding.Social
+{
+    public enum SocialEventKind
+    {
+        Dialogue,
+        WorkAlongside,
+        LeadFromBack,
+        Give,
+        Shove,
+        StepBetween,
+        ShowEvidence,
+        LogConcern
+    }
+
+    /// <summary>
+    /// Something the player or an NPC said or did. Physical acts are social events too: the Director scores
+    /// them for every NPC who saw them, exactly like dialogue.
+    /// </summary>
+    public sealed class SocialEvent
+    {
+        public int Sequence { get; }
+        public SocialEventKind Kind { get; }
+        public string ActorId { get; }
+        /// <summary>The NPC the event is aimed at or about (the one shoved, given food, shown evidence, addressed). May be null.</summary>
+        public string TargetId { get; }
+        /// <summary>Spoken words, or a short description of a physical act.</summary>
+        public string Content { get; }
+        public string EvidenceId { get; }
+        /// <summary>NPCs who heard or saw it. The actor is never included.</summary>
+        public IReadOnlyList<string> WitnessIds { get; }
+
+        public SocialEvent(int sequence, SocialEventKind kind, string actorId, string targetId, string content,
+            IEnumerable<string> witnessIds, string evidenceId = null)
+        {
+            if (string.IsNullOrWhiteSpace(actorId)) throw new ArgumentException("An event needs an actor.", nameof(actorId));
+            Sequence = sequence;
+            Kind = kind;
+            ActorId = actorId;
+            TargetId = string.IsNullOrWhiteSpace(targetId) || targetId == actorId ? null : targetId;
+            Content = content ?? string.Empty;
+            EvidenceId = evidenceId;
+            WitnessIds = (witnessIds ?? Enumerable.Empty<string>())
+                .Where(id => !string.IsNullOrWhiteSpace(id) && id != actorId).Distinct().ToList().AsReadOnly();
+            if (kind == SocialEventKind.ShowEvidence && string.IsNullOrWhiteSpace(evidenceId))
+                throw new ArgumentException("Showing evidence needs an evidence id.", nameof(evidenceId));
+        }
+
+        /// <summary>Pride applies when someone other than the listener and the actor saw it.</summary>
+        public bool IsPublicFor(string listenerId) => WitnessIds.Any(id => id != listenerId);
+
+        public string Describe()
+        {
+            switch (Kind)
+            {
+                case SocialEventKind.Dialogue: return Content;
+                case SocialEventKind.WorkAlongside: return "[works alongside " + (TargetId ?? "the group") + " on the job]";
+                case SocialEventKind.LeadFromBack: return "[stands back and gives orders while others do the work]";
+                case SocialEventKind.Give: return "[gives " + (TargetId ?? "someone") + " " + (string.IsNullOrWhiteSpace(Content) ? "something" : Content) + "]";
+                case SocialEventKind.Shove: return "[shoves " + (TargetId ?? "someone") + "]";
+                case SocialEventKind.StepBetween: return "[steps between two people about to fight]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
+                case SocialEventKind.ShowEvidence: return "[shows " + (TargetId ?? "the group") + " evidence: " + EvidenceId + "]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
+                case SocialEventKind.LogConcern: return "[logs an HR concern about " + (TargetId ?? "someone") + "]";
+                default: return Content;
+            }
+        }
+    }
+}

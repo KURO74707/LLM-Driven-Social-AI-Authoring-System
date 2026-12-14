@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TeamBuilding.Social;
+using UnityEngine;
+
+/// <summary>One NPC's reply to an event, after the Director picked them to respond.</summary>
+public sealed class NpcReply
+{
+    public string NpcId;
+    public string DisplayName;
+    public NPCResponse Response;
+    public IReadOnlyList<FactReveal> AllowedFacts;
+}
+
+/// <summary>
+/// Multi-NPC social Director. For each event it makes ONE batched LLM call that scores every witness's
+/// Trust/Respect/Fear/Anger and picks up to two responders; code applies the deltas through the social
+/// rules, gates which facts each responder may reveal, then asks each responder for one short reply.
+/// </summary>
+[DisallowMultipleComponent]
+public sealed class SocialDirector : MonoBehaviour
+{
+    [Header("Wiring")]
+    [SerializeField] private LLMClient llm;
+    [SerializeField] private NpcDefinitionAsset[] cast = Array.Empty<NpcDefinitionAsset>();
+    [SerializeField] private string playerName = "Riley";
+
+    [Header("Tuning")]
+    [SerializeField] private SocialTuning tuning = new SocialTuning();
+    [Tooltip("How many earlier events the Director and NPCs see as context.")]
+    [Range(0, 20)] [SerializeField] private int historyLength = 8;
+    [SerializeField] private bool debugLogs = true;
+
+    public SocialGraph Graph { get; private set; }
+    public SocialTuning Tuning => tuning;
+    public string PlayerName => playerName;
+    public bool IsBusy { get; private set; }
+    public string LastError { get; private set; }
+    public DirectorResult LastResult { get; private set; }
+    public IReadOnlyList<AppliedChange> LastChanges { get; private set; } = Array.Empty<AppliedChange>();
+    public IReadOnlyList<SocialEvent> History => history;
+
+    /// <summary>Fired after deltas are applied, before NPC replies are generated.</summary>
+    public event Action<DirectorResult, IReadOnlyList<AppliedChange>> Evaluated;
+    public event Action<NpcReply> Replied;
+    public event Action<string> Failed;
+
+    private readonly List<SocialEvent> history = new List<SocialEvent>();
+    private int nextSequence = 1;
+    private int requestVersion;
+
+    private void Awake()
+    {
+        if (llm == null) llm = FindAnyObjectByType<LLMClient>();
+        BuildGraph();
+    }
+
+    /// <summary>Rebuilds the social state from the cast assets, resetting all feelings.</summary>
+    public void BuildGraph()
+    {
+        var assets = (cast ?? Array.Empty<NpcDefinitionAsset>()).Where(a => a != null).ToList();
+        Graph = new SocialGraph(TeamBuildingCast.PlayerId, assets.Select(a => a.ToDefinition()));
+        foreach (var asset in assets) Graph.Set(asset.id, Graph.PlayerId, asset.StartingFeelings);
+        history.Clear();
+        nextSequence = 1;
+    }
+
+    public int NextSequence() => nextSequence++;
+
+    /// <summary>Convenience for player dialogue. Returns false (and does nothing) if the line breaks the word limit.</summary>
+    public bool SubmitPlayerLine(string text, string addressedNpcId, IEnumerable<string> witnessIds)
+    {
+        if (!PlayerLine.IsValid(text, tuning.MaxWordsPerLine)) return false;
+        Submit(new SocialEvent(NextSequence(), SocialEventKind.Dialogue, Graph.PlayerId, addressedNpcId, text.Trim(), witnessIds));
+        return true;
+    }
+
+    public void Submit(SocialEvent socialEvent)
+    {
+        if (socialEvent == null) return;
+        if (IsBusy) { Fail("The Director is still evaluating the previous event."); return; }
+        if (llm == null || !llm.isActiveAndEnabled) { Fail("No active LLMClient."); return; }
+        var witnesses = DirectorProtocol.ScoredWitnesses(Graph, socialEvent);
+        if (witnesses.Count == 0)
+        {
+            Remember(socialEvent);
+            return;
+        }
+
+        IsBusy = true;
+        LastError = null;
+        int version = ++requestVersion;
+        string payload = DirectorProtocol.BuildPayload(Graph, socialEvent, history.Skip(Math.Max(0, history.Count - historyLength)));
+        // SendRequest reports every failure, including a refused start, through the error callback.
+        llm.SendRequest(payload, new[] { new ChatMessage("system", DirectorProtocol.BuildSystemPrompt(tuning)) },
+            raw => OnDirectorReply(version, socialEvent, raw), error => { if (version == requestVersion) Fail(error); },
+            DirectorProtocol.ResponseFormat(Graph, socialEvent, tuning), this);
+    }
+
+    private void OnDirectorReply(int version, SocialEvent socialEvent, string raw)
+    {
+        if (version != requestVersion || !IsBusy) return;
+        if (llm.LastResponseHitTokenLimit) { Fail("The Director response was truncated. Raise Max Response Tokens on the LLMClient."); return; }
+        if (!DirectorProtocol.TryParse(raw, Graph, socialEvent, tuning, out var result, out var error))
+        {
+            Fail("Director response rejected: " + error + "\n" + raw);
+            return;
+        }
+
+        LastResult = result;
+        LastChanges = DirectorProtocol.Apply(Graph, socialEvent, result, tuning);
+        Remember(socialEvent);
+        if (debugLogs) LogChanges(socialEvent, result, LastChanges);
+        Evaluated?.Invoke(result, LastChanges);
+
+        var queue = new Queue<string>(result.Responders);
+        RequestNextReply(version, socialEvent, result, queue);
+    }
+
+    private void RequestNextReply(int version, SocialEvent socialEvent, DirectorResult result, Queue<string> queue)
+    {
+        if (version != requestVersion) return;
+        if (queue.Count == 0) { IsBusy = false; return; }
+        string npcId = queue.Dequeue();
+        var npc = Graph.GetNpc(npcId);
+        string hot = result.Updates.FirstOrDefault(u => u.NpcId == npcId)?.HotButton;
+        var allowed = FactGate.Evaluate(Graph, npcId, hot != null);
+        string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, null, playerName);
+        string user = Newtonsoft.Json.JsonConvert.SerializeObject(new
+        {
+            recent_history = history.Skip(Math.Max(0, history.Count - historyLength)).Select(h => new
+            {
+                who = h.ActorId == Graph.PlayerId ? playerName : Graph.TryGetNpc(h.ActorId, out var a) ? a.DisplayName : h.ActorId,
+                what = h.Describe()
+            }),
+            respond_to = socialEvent.Describe()
+        });
+
+        llm.SendRequest(user, new[] { new ChatMessage("system", system) }, raw =>
+        {
+            if (version != requestVersion) return;
+            if (NPCResponse.TryParse(raw, true, out var response, out var parseError))
+            {
+                FactGate.Commit(Graph, npcId, allowed);
+                var replyEvent = new SocialEvent(NextSequence(), SocialEventKind.Dialogue, npcId, null, response.dialogue,
+                    socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId));
+                Remember(replyEvent);
+                var reply = new NpcReply { NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
+                if (debugLogs) Debug.Log($"[SOCIAL REPLY] {npc.DisplayName} ({response.action_type ?? "null"}): {response.dialogue}\nAction: {response.action}", this);
+                Replied?.Invoke(reply);
+            }
+            else Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}'s reply was rejected: {parseError}\n{raw}", this);
+            RequestNextReply(version, socialEvent, result, queue);
+        }, error =>
+        {
+            if (version != requestVersion) return;
+            Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}: {error}", this);
+            RequestNextReply(version, socialEvent, result, queue);
+        }, NPCResponse.ExecutionResponseFormat(), this);
+    }
+
+    /// <summary>Campfire: fear turns into anger and higher-status opinions spread.</summary>
+    public void RunEvening(IEnumerable<string> presentNpcIds)
+    {
+        SocialRules.ApplyEveningFearDecay(Graph, tuning);
+        SocialRules.ApplyStatusSpread(Graph, presentNpcIds ?? Graph.Npcs.Select(n => n.Id), tuning);
+    }
+
+    public Willingness JobWillingness(string npcId, bool watched, int agendaFit) =>
+        SocialRules.Classify(SocialRules.WillingnessScore(Graph.TowardPlayer(npcId), watched, agendaFit, tuning), tuning);
+
+    public void Cancel()
+    {
+        if (!IsBusy) return;
+        requestVersion++;
+        IsBusy = false;
+        if (llm != null) llm.CancelRequest(this);
+    }
+
+    private void Remember(SocialEvent socialEvent)
+    {
+        history.Add(socialEvent);
+        int overflow = history.Count - Math.Max(historyLength * 4, 20);
+        if (overflow > 0) history.RemoveRange(0, overflow);
+    }
+
+    private void Fail(string error)
+    {
+        IsBusy = false;
+        LastError = error;
+        Debug.LogWarning("[SOCIAL DIRECTOR] " + error, this);
+        Failed?.Invoke(error);
+    }
+
+    private void LogChanges(SocialEvent socialEvent, DirectorResult result, IReadOnlyList<AppliedChange> changes)
+    {
+        var lines = new List<string> { $"[SOCIAL DIRECTOR] #{socialEvent.Sequence} {socialEvent.ActorId}: {socialEvent.Describe()}" };
+        foreach (var update in result.Updates)
+            lines.Add($"  {update.NpcId}: actor {update.TowardActor}, target {update.TowardTarget}, hot button {update.HotButton ?? "none"} - {update.Reason}");
+        foreach (var change in changes)
+            lines.Add($"  {change.ObserverId} -> {change.SubjectId}: {change.Before} => {change.After}");
+        lines.Add("  Responders: " + (result.Responders.Count == 0 ? "none" : string.Join(", ", result.Responders)));
+        Debug.Log(string.Join("\n", lines), this);
+    }
+
+    private void OnDisable() => Cancel();
+}
