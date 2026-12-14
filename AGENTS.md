@@ -24,6 +24,7 @@ If a spec is ambiguous or wrong, don't guess silently: implement the most reason
 
 - **Camera: close third-person, over the shoulder** (decided 2026-12-14). The player only sees what's in front of them, which supports deduction from partial information. Never add a top-down or free camera to gameplay scenes (an orthographic shot for documentation is fine).
 - **"The player is watching" means on screen**: `Perception.PlayerWatches` (in camera view, in range, line of sight). NPCs behind the player are unwatched and may slack or whisper. Don't show a vision cone or any UI that reveals what's happening behind the player.
+- **Art style: low-res pixel look in a muted olive palette** (decided 2026-12-14). 3D rendered to a ~480x270 point-filtered RenderTexture, a full-screen palette + dither pass, one banded toon shader, olive distance fog; UI stays full resolution. Spec: `Documentation/TeamBuilding/specs/art-pixel-look.md`. Use viewport coordinates, not screen pixels, for world/screen conversions.
 
 ## Environment
 
