@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TeamBuilding.Social;
 using UnityEngine;
 using UnityEngine.AI;
@@ -9,6 +10,7 @@ public sealed class NpcBody : MonoBehaviour
     public NavMeshAgent agent;
     public TextMesh label, bubble;
     public Transform model;
+    public Transform Head { get; private set; }
     public int agendaFit;
     public string Id => definition.id;
     public NpcBehavior Behavior { get; private set; }
@@ -16,9 +18,14 @@ public sealed class NpcBody : MonoBehaviour
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
     private TextMesh labelShadow, bubbleShadow;
+    private Vector3 labelAnchor, bubbleAnchor;
+
+    private void Awake() => Head = model.Find("Head");
 
     private void Start()
     {
+        labelAnchor = label.transform.localPosition;
+        bubbleAnchor = bubble.transform.localPosition;
         labelShadow = Shadow(label);
         bubbleShadow = Shadow(bubble);
     }
@@ -142,7 +149,7 @@ public sealed class NpcBody : MonoBehaviour
                 if (PerceptionService.Distance(transform, point) > game.Rules.PushTolerance) break;
                 Face(game.job.transform);
                 var will = Willing;
-                if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(transform), Social))
+                if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(this), Social))
                     WorkRate = NpcBehaviorRules.Effort(will, Social);
                 status = WorkRate > 0 ? "  /  Pushing" : "  /  Slacking";
                 break;
@@ -166,11 +173,49 @@ public sealed class NpcBody : MonoBehaviour
         label.text = definition.displayName + status;
     }
 
-    private void LateUpdate()
+    public void PlaceLabels(List<Rect> occupied)
     {
+        bool visible = game.senses.Watched(this);
+        label.gameObject.SetActive(visible);
+        bubble.gameObject.SetActive(visible && Time.time < until);
+        if (!visible) return;
         labelShadow.text = label.text;
         bubbleShadow.text = bubble.text;
-        bubble.gameObject.SetActive(Time.time < until);
-        label.transform.rotation = bubble.transform.rotation = game.view.transform.rotation;
+        var view = game.view;
+        label.transform.rotation = bubble.transform.rotation = view.transform.rotation;
+        label.transform.localPosition = labelAnchor;
+        bubble.transform.localPosition = bubbleAnchor;
+
+        // At the crate several heads can line up. Lift each overlapping caption
+        // just clear of the earlier ones, preserving its depth and horizontal aim.
+        var rect = CaptionRect(label);
+        if (bubble.gameObject.activeSelf)
+        {
+            var speech = CaptionRect(bubble);
+            rect.min = Vector2.Min(rect.min, speech.min);
+            rect.max = Vector2.Max(rect.max, speech.max);
+        }
+        float bottom = rect.yMin;
+        for (int i = 0; i < occupied.Count; i++)
+        {
+            if (!rect.Overlaps(occupied[i])) continue;
+            rect.y = occupied[i].yMax;
+            i = -1; // The new position may overlap an earlier caption.
+        }
+        occupied.Add(rect);
+        if (rect.yMin == bottom) return;
+        var point = view.WorldToViewportPoint(label.transform.position);
+        point.y += rect.yMin - bottom;
+        var shift = view.ViewportToWorldPoint(point) - label.transform.position;
+        label.transform.position += shift;
+        bubble.transform.position += shift;
+    }
+
+    private Rect CaptionRect(TextMesh text)
+    {
+        var bounds = text.GetComponent<Renderer>().localBounds;
+        Vector2 min = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.min));
+        Vector2 max = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.max));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
     }
 }
