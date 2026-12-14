@@ -151,7 +151,7 @@ public sealed class CompanyApp : MonoBehaviour
         scroll.horizontal = false;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         evidence = Box(phone, "Evidence", 22, 128, 482, 385);
-        select = Button(evidence, "", 0, 24, 482, () => index = (index + 1) % game.inventory.Clues.Count);
+        select = Button(evidence, "", 0, 24, 482, () => index = index + 1 < game.inventory.Clues.Count ? index + 1 : 0);
         description = Label(evidence, "", 0, 85, 482, 250, 22);
         description.alignment = TextAnchor.UpperLeft;
         alerts = Box(phone, "Notifications", 22, 144, 482, 540);
