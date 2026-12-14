@@ -48,6 +48,7 @@ namespace TeamBuilding.Social
         // Perception (metres)
         public float HearingRadius = 8f;            // normal speaking voice
         public float SightRadius = 20f;             // physical acts need line of sight too
+        public float ScreenEdgeMargin = 0.05f;      // an NPC must be this far inside the screen edge to count as watched
 
         // Autonomous NPC behavior
         public float FearKeepAwayThreshold = 60f;   // fear tell: stays at least KeepAwayDistance from the player

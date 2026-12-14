@@ -24,6 +24,16 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void PlayerOnlyWatchesWhatIsOnScreen()
+        {
+            Assert.That(Perception.PlayerWatches(0.5f, 0.5f, 10, 10, true, Tuning), Is.True);
+            Assert.That(Perception.PlayerWatches(0.5f, 0.5f, -3, 3, true, Tuning), Is.False, "Behind the camera.");
+            Assert.That(Perception.PlayerWatches(0.02f, 0.5f, 10, 10, true, Tuning), Is.False, "At the screen edge.");
+            Assert.That(Perception.PlayerWatches(0.5f, 0.5f, 10, 10, false, Tuning), Is.False, "Behind a rock.");
+            Assert.That(Perception.PlayerWatches(0.5f, 0.5f, 30, 30, true, Tuning), Is.False, "Too far.");
+        }
+
+        [Test]
         public void JobNeedsEnoughBodiesBeforeItMoves()
         {
             var job = new JobState("crate", requiredBodies: 2, secondsAtRequiredEffort: 10);
