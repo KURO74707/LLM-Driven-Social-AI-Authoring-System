@@ -11,9 +11,9 @@
 | --- | --- | --- |
 | 1. Social systems (values, rules, fact gates, Director, sandbox) | (done in PR #1, see `Assets/TeamBuilding/README.md`) | In review |
 | 2. Day 1 playable slice | [specs/phase-2-day1-slice.md](specs/phase-2-day1-slice.md) | Merged (PR #2) |
-| 2b. Day 0 arrival and tutorial | [specs/phase-day0-intro.md](specs/phase-day0-intro.md) | PR #4 (resolving conflicts with #3) |
-| 2c. Face-to-face chat box (bottom left) | [specs/proximity-chat.md](specs/proximity-chat.md) | Ready for Codex (Core done, PR #5) |
-| 2d. Low-res pixel look, olive palette | [specs/art-pixel-look.md](specs/art-pixel-look.md) | Ready for Codex (PR #6) |
+| 2b. Day 0 arrival and tutorial | [specs/phase-day0-intro.md](specs/phase-day0-intro.md) | Merged (PR #4) |
+| 2c. Face-to-face chat box (bottom left) | [specs/proximity-chat.md](specs/proximity-chat.md) | Merged (PR #4) |
+| 2d. Low-res pixel look, olive palette | [specs/art-pixel-look.md](specs/art-pixel-look.md) | Merged (PR #7) |
 | 3. Camera (over the shoulder) | [specs/phase-3.md](specs/phase-3.md) §1 | Merged (PR #3) |
 | 3a. Evening campfire + Day 2 (SOS sign, C3, C4, gossip, run ledger) | [specs/phase-3-day2.md](specs/phase-3-day2.md) | Ready for Codex (`codex/phase-3-day2`) |
 | 3b. Day 3, accusation and vote, endings, fact receipt | `specs/phase-3-day3.md` | Being written (Dec 15) |

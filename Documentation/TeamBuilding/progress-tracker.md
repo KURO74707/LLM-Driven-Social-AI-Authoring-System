@@ -36,10 +36,10 @@ Self-contained checklist for tracking progress. Tick `[x]` when an item is done.
 ## Phase 1: content-complete (Dec 14-19)
 
 ### Mon Dec 14
-- [ ] **Emily:** merge PR #4 (Day 0), then PR #7 (pixel art).
+- [x] **Emily:** merge PR #4 (Day 0), then PR #7 (pixel art).
 - [x] **Emily:** answer the 4 story questions.
 - [x] **Claude:** day-by-day plan (`Documentation/TeamBuilding/plan-to-dec19.md`).
-- [ ] **Claude:** Day 2 + campfire spec (`specs/phase-3-day2.md`) and Core logic with tests (gossip, campfire, multi-trip log job, search spots, debug presets, run ledger for the receipt). Open PR.
+- [x] **Claude:** Day 2 + campfire spec (`specs/phase-3-day2.md`) and Core logic with tests (gossip, campfire, multi-trip log job, search spots, debug presets, run ledger for the receipt). Open PR.
 
 ### Tue Dec 15
 - [ ] **Emily:** merge Claude's Day 2 spec PR; start Codex on Day 2 in Agent HUD (branch `codex/phase-3-day2`).
@@ -98,7 +98,8 @@ Self-contained checklist for tracking progress. Tick `[x]` when an item is done.
 | #1 | Phase 1 social systems (base branch for everything) | Open into `main` |
 | #2 | Day 1 playable slice | Merged |
 | #3 | Over-the-shoulder camera | Merged |
-| #4 | Day 0 arrival + tutorial | Reviewed, no blockers, waiting for Emily's merge |
+| #4 | Day 0 arrival + tutorial | Merged |
 | #5 | Face-to-face chat box (Core + spec) | Merged |
 | #6 | Pixel art spec | Merged |
-| #7 | Pixel art implementation | Reviewed, no blockers, waiting for Emily's merge |
+| #7 | Pixel art implementation | Merged (Claude resolved UI conflicts with #4; confirm it compiles in Unity) |
+| #8 | Plan, tracker, Day 2 spec + Core | Open, waiting for Emily's merge |

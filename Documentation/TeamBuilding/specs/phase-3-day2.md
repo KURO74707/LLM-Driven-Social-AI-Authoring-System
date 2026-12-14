@@ -123,7 +123,7 @@ End card as Day 1 (sign finished or not, clues found, one body-language line per
 
 ### Automated (EditMode, must pass)
 
-All existing tests plus `DayTwoCoreTests` (13 tests). 79 total at the time of writing. Add tests for any new Core you write.
+All existing tests plus `DayTwoCoreTests` (13 tests). 86 total at the time of writing. Add tests for any new Core you write.
 
 ### Manual (run once in the Editor, tick in the PR)
 
