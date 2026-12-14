@@ -23,8 +23,7 @@ public sealed class NpcBody : MonoBehaviour
     private void Awake()
     {
         Head = model.Find("Head");
-        label.color = new Color32(202, 214, 170, 255);
-        // Keep the authored text sources, but draw only the full-resolution caption.
+        // Phone replies use the authored label color. The overlay caption has its own tint.
         label.GetComponent<Renderer>().enabled = bubble.GetComponent<Renderer>().enabled = false;
     }
 

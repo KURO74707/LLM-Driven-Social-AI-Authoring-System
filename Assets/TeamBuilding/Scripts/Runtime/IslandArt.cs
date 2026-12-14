@@ -21,7 +21,7 @@ public sealed class IslandArt : MonoBehaviour
     private CameraClearFlags clear;
     private RawImage display;
     private RenderTexture target;
-    private readonly List<(MeshRenderer renderer, Material original)> originals = new();
+    private readonly Dictionary<MeshRenderer, Material> originals = new();
     private readonly Dictionary<Material, Material> materials = new();
     private Material evidence;
     private (Texture2D palette, float dither, Color fog, Vector3 distances, Vector3 bands, Color evidence) applied;
@@ -40,15 +40,6 @@ public sealed class IslandArt : MonoBehaviour
         msaa = view.allowMSAA;
         hdr = view.allowHDR;
         far = view.farClipPlane;
-        foreach (var root in gameObject.scene.GetRootGameObjects())
-        {
-            foreach (var light in root.GetComponentsInChildren<Light>())
-                if (light.type == LightType.Directional) sun = light;
-            foreach (var mesh in root.GetComponentsInChildren<MeshRenderer>(true))
-                if (mesh.sharedMaterial && !mesh.TryGetComponent<TextMesh>(out _))
-                    originals.Add((mesh, mesh.sharedMaterial));
-        }
-        if (sun) shadows = sun.shadows;
         Update();
     }
 
@@ -57,16 +48,50 @@ public sealed class IslandArt : MonoBehaviour
         PalettePass = new Material(style.paletteShader);
         cameraData.renderPostProcessing = view.allowMSAA = view.allowHDR = false;
         view.clearFlags = CameraClearFlags.SolidColor;
-        if (sun) sun.shadows = LightShadows.Hard;
         evidence = new Material(style.toonShader);
         // Clues must stay rust even on their unlit side.
         evidence.SetColor("_ShadowTint", new Color(.88f, .86f, .84f));
         Transform camp = null, trail = null;
-        foreach (var (mesh, source) in originals)
+        foreach (var root in gameObject.scene.GetRootGameObjects())
         {
-            if (!mesh) continue;
+            foreach (var light in root.GetComponentsInChildren<Light>())
+                if (light.type == LightType.Directional) sun = light;
+            Style(root);
+        }
+        if (sun)
+        {
+            shadows = sun.shadows;
+            sun.shadows = LightShadows.Hard;
+        }
+        foreach (var mesh in originals.Keys)
+        {
             if (mesh.name == "Camp clearing") camp = mesh.transform;
             if (mesh.name == "Haul route") trail = mesh.transform;
+        }
+
+        if (camp && trail && style.grassClumps > 0) grass = new IslandGrass(style, camp, trail);
+
+        var canvas = new GameObject("Island pixels", typeof(Canvas)).GetComponent<Canvas>();
+        canvas.transform.SetParent(transform, false);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = short.MinValue;
+        display = new GameObject("World", typeof(RawImage)).GetComponent<RawImage>();
+        display.raycastTarget = false;
+        var rect = display.rectTransform;
+        rect.SetParent(canvas.transform, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+
+    /// <summary>Call after spawning a prop or clue. Enabling the look also scans the whole scene.</summary>
+    public void Style(GameObject root)
+    {
+        if (!PalettePass || !root || root.scene != gameObject.scene) return;
+        foreach (var mesh in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var source = mesh.sharedMaterial;
+            if (!source || mesh.TryGetComponent<TextMesh>(out _) || !originals.TryAdd(mesh, source)) continue;
             if (mesh.transform.parent && mesh.transform.parent.name == "Body")
                 StyleCostume(mesh.transform);
             if (mesh.GetComponentInParent<EvidencePickup>(true))
@@ -83,20 +108,6 @@ public sealed class IslandArt : MonoBehaviour
             }
             mesh.sharedMaterial = toon;
         }
-
-        if (camp && trail && style.grassClumps > 0) grass = new IslandGrass(style, camp, trail);
-
-        var canvas = new GameObject("Island pixels", typeof(Canvas)).GetComponent<Canvas>();
-        canvas.transform.SetParent(transform, false);
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = short.MinValue;
-        display = new GameObject("World", typeof(RawImage)).GetComponent<RawImage>();
-        display.raycastTarget = false;
-        var rect = display.rectTransform;
-        rect.SetParent(canvas.transform, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 
     // Leave the head centre (perception target), agent and motor untouched.
@@ -183,6 +194,7 @@ public sealed class IslandArt : MonoBehaviour
         if (sun) sun.shadows = shadows;
         foreach (var (mesh, source) in originals)
             if (mesh) mesh.sharedMaterial = source;
+        originals.Clear();
         foreach (var (part, scale, position) in costume)
         {
             if (!part) continue;
