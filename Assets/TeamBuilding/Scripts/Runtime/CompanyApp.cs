@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Events;
 
-public sealed class CompanyApp : MonoBehaviour
+public sealed partial class CompanyApp : MonoBehaviour
 {
     public GameSession game;
     public NotificationScheduleAsset notices;
@@ -99,11 +99,11 @@ public sealed class CompanyApp : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280, 800);
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-        screen = Box(canvas.transform, "Day One", 0, 0, 1280, 800);
+        screen = Box(canvas.transform, "Offsite", 0, 0, 1280, 800);
         screen.anchorMin = screen.anchorMax = screen.pivot = Vector2.one * .5f;
 
         card = Panel(screen, 330, 132, 620, 536, Ink);
-        Label(card, "OFFSITE    /    DAY  01", 44, 32, 490, 40).color = Mint;
+        Label(card, game.Intro ? "OFFSITE    /    DAY  00" : "OFFSITE    /    DAY  01", 44, 32, 490, 40).color = Mint;
         heading = Label(card, "Team Building", 42, 80, 540, 75, 54);
         heading.fontStyle = FontStyle.Bold;
         hint = Label(card, "What's your name?", 44, 201, 500, 40, 25);
@@ -125,18 +125,29 @@ public sealed class CompanyApp : MonoBehaviour
         Label(keys, "WASD  Move     TAB  Phone     F1  Graph", 16, 0, 380, 46, 18);
         hud.gameObject.SetActive(false);
         BuildPhone();
+        BuildChats();
+        if (game.Intro) BuildArrival();
         game.inventory.Added += c => Notify(c.RevealsPlayerSecret ? notices.secret : "Collected  /  " + c.DisplayName);
         game.director.Failed += _ => Notify("Connection interrupted. No response.");
         CursorMode(true);
+        DayHandoff.Receive(game);
     }
 
     private void BuildPhone()
     {
         phone = Panel(screen, 728, 26, 526, 748, Ink);
         Label(phone, "OFFSITE    /    TEAM CHANNEL", 22, 9, 465, 54, 19).color = Mint;
-        tabs = new[] { Button(phone,"Chat",22,68,148,()=>Page(0)),
-            Button(phone,"Evidence",180,68,148,()=>Page(1)),
-            Button(phone,"Notifications",338,68,166,()=>Page(2)) };
+        tabs = new[] { Button(phone,"Talk",22,68,103,()=>Page(0)),
+            Button(phone,"Evidence",261,68,115,()=>Page(1)),
+            Button(phone,"Alerts",386,68,118,()=>Page(2)),
+            Button(phone,"Chats",135,68,116,()=>Page(3)) };
+        tabs[1].gameObject.SetActive(!game.Intro);
+        if (game.Intro)
+        {
+            var chats = tabs[3].GetComponent<RectTransform>();
+            chats.sizeDelta = new Vector2(241, 46);
+            tabs[3].GetComponentInChildren<Text>().rectTransform.sizeDelta = new Vector2(231, 46);
+        }
         chat = Box(phone, "Chat", 22, 128, 482, 385);
         pinned = Label(chat, "", 0, 0, 482, 92);
         pinned.color = Hex("FFD690");
@@ -169,7 +180,9 @@ public sealed class CompanyApp : MonoBehaviour
 
     private void Page(int n)
     {
+        if (page != n) line.text = "";
         page = n;
+        ShowChats();
         for (int i = 0; i < tabs.Length; i++) tabs[i].targetGraphic.color = i == n ? Color.white : Hex("ACC2CA");
         chat.gameObject.SetActive(n == 0);
         if (n == 0) ScrollToLatest();
@@ -187,6 +200,11 @@ public sealed class CompanyApp : MonoBehaviour
 
     private void Cycle()
     {
+        if (page == 3)
+        {
+            mentions.gameObject.SetActive(!mentions.gameObject.activeSelf);
+            return;
+        }
         var list = Nearby();
         target = list.ElementAtOrDefault(list.IndexOf(target) + 1);
         Refresh();
@@ -206,20 +224,25 @@ public sealed class CompanyApp : MonoBehaviour
             description.text = clues.Count == 0 ? "Search the lookout and Greg's bag by the crate."
                 : clues[index].Description.Replace("[Player]", game.PlayerName) + "\n\nAdd a line below or show silently.";
         }
-        composer.gameObject.SetActive(page == 0 || show && clues.Count > 0);
+        bool texting = page == 3 && thread != null;
+        composer.gameObject.SetActive(page == 0 || texting || show && clues.Count > 0);
         if (!composer.gameObject.activeSelf) return;
-        var nearby = Nearby();
-        if (!nearby.Contains(target)) target = null;
-        recipient.GetComponentInChildren<Text>().text = (show ? "Show to  /  " : "To  /  ") +
-            (target == null ? "Everyone nearby" : game.Body(target).definition.displayName) + "   >";
+        var nearby = texting ? null : Nearby();
+        if (!texting && !nearby.Contains(target)) target = null;
+        recipient.interactable = !texting || thread.IsGroup;
+        recipient.GetComponentInChildren<Text>().text = texting
+            ? thread.IsGroup ? "@  " + (mention == null ? "Everyone" : NameOf(mention)) + "   v" : "Private   /   " + Title(thread)
+            : (show ? "Show to  /  " : "To  /  ") + (target == null ? "Everyone nearby" : NameOf(target)) + "   >";
         int max = game.director.Tuning.MaxWordsPerLine, words = PlayerLine.CountWords(line.text);
         count.text = $"{words}/{max}";
         count.color = words > max ? Color.red : Paper;
-        budget.text = $"Lines left today: {game.Budget.Remaining}\n" + (game.Budget.IsExhausted ?
-            "No time to talk. The tide's coming in." : game.events.Full ? "Queue full" :
-            game.director.IsBusy ? "Waiting for a reply..." : $"{nearby.Count} nearby");
-        send.GetComponentInChildren<Text>().text = show ? "Show" : "Send";
-        send.interactable = Valid() && (!show || nearby.Count > 0);
+        bool reserved = game.Intro && !game.Intro.CanSpend(texting ? thread.Id : null, target);
+        bool repeat = game.Intro && !texting && game.Intro.AskingAgain(target);
+        budget.text = $"Lines left today: {game.Budget.Remaining}\n" + (repeat ? DayZeroContent.AskAnother : game.Budget.IsExhausted ?
+            "No lines left today." : reserved ? "Lines reserved for the tutorial." : game.events.Full ? "Queue full" :
+            game.director.IsBusy ? "Waiting for a reply..." : texting ? Title(thread) : $"{nearby.Count} nearby");
+        send.GetComponentInChildren<Text>().text = show ? "Show" : texting ? "Send" : "Say";
+        send.interactable = Valid() && !reserved && (texting || nearby.Count > 0);
     }
 
     private void Send()
@@ -231,11 +254,17 @@ public sealed class CompanyApp : MonoBehaviour
         if (words.Length > 0)
         {
             if (!game.Budget.TrySpend()) return;
-            if (PerceptionService.Distance(game.player.transform, game.job.transform) <= game.Rules.JobStartRange)
+            if (page == 3)
+            {
+                SendText(words);
+                return;
+            }
+            if (!game.Intro && PerceptionService.Distance(game.player.transform, game.job.transform) <= game.Rules.JobStartRange)
                 game.job.Begin();
         }
         game.events.Post(clue == null ? SocialEventKind.Dialogue : SocialEventKind.ShowEvidence,
             GameSession.Player, target, words, clue);
+        if (game.Intro) game.Intro.Sent(null, target);
         Append(game.PlayerName + (target == null ? "" : " to " + game.Body(target).definition.displayName),
             (clue == null ? "" : "[" + clue.DisplayName + "] ") + words, Mint);
         line.text = "";
@@ -256,9 +285,13 @@ public sealed class CompanyApp : MonoBehaviour
         scroll.verticalNormalizedPosition = 0;
     }
 
-    public void Reply(NpcReply reply) => Append(reply.DisplayName, reply.Response.dialogue, game.Body(reply.NpcId).label.color);
+    public void Reply(NpcReply reply)
+    {
+        Append(reply.DisplayName, reply.Response.dialogue, game.Body(reply.NpcId).label.color);
+        if (game.Intro && game.Intro.Choosing) DinnerReply(reply);
+    }
     public void Prompt(string value) => prompt.text = value;
-    private void Notify(string value)
+    public void Notify(string value)
     {
         pings.Add(value);
         notifications.text = string.Join("\n\n", pings);
@@ -270,15 +303,17 @@ public sealed class CompanyApp : MonoBehaviour
     private void Update()
     {
         if (!game.Running) { start.interactable = DayOneRules.ValidName(nameField.text); return; }
-        while (ping < notices.schedule.Length && notices.schedule[ping].seconds <= game.Seconds)
+        if (game.Intro) UpdateArrival();
+        while (!game.Intro && ping < notices.schedule.Length && notices.schedule[ping].seconds <= game.Seconds)
             Notify(notices.schedule[ping++].message);
         if (Time.time > hideAt) toast.transform.parent.gameObject.SetActive(false);
+        if (IsOpen) Refresh();
+        if (game.Intro) return;
         var job = game.job;
         int time = Mathf.CeilToInt(game.Left);
         timer.text = $"HIGH TIDE   {time/60:00}:{time%60:00}      CRATE   {job.State.Progress:P0}\n" +
             (job.Active ? $"Effort   {job.Effort:0.#} / {job.State.RequiredBodies}     •     Haul to camp" : "Find the crate on the south shore");
         progress.sizeDelta = new Vector2(368 * job.State.Progress, 8);
-        if (IsOpen) Refresh();
     }
 
     private static void CursorMode(bool ui)
@@ -290,14 +325,26 @@ public sealed class CompanyApp : MonoBehaviour
     public void Toggle()
     {
         phone.gameObject.SetActive(!IsOpen);
-        CursorMode(IsOpen);
-        if (IsOpen) Page(page);
+        CursorMode(IsOpen || game.Intro && game.Intro.Choosing);
+        if (game.Intro) turnsPanel.gameObject.SetActive(game.Intro.Choosing && !IsOpen);
+        if (IsOpen)
+        {
+            if (game.Intro) game.Intro.Opened();
+            Page(page);
+        }
     }
 
     public void Opening()
     {
         card.gameObject.SetActive(false);
         hud.gameObject.SetActive(true);
+        if (game.Intro)
+        {
+            pinned.text = DayZeroContent.AppIntro;
+            CursorMode(false);
+            Page(3);
+            return;
+        }
         pinned.text = "PINNED   /   Greg\n" + notices.opening.Replace("[Name]", game.PlayerName);
         Toggle();
     }

@@ -9,6 +9,42 @@ namespace TeamBuilding.Social
     public static class DayZeroContent
     {
         public const string Greg = "greg";
+        public const string Sam = "sam";
+        public const string Arrival = "Day 0, dusk. Just off the boat. Carry the supply crate to camp together.";
+        public const string Dinner = "Day 0, dinner around the fire. Playing two truths and a lie.";
+        public const string JoinFire = "Join everyone at the fire.";
+        public const string LookAway = "Check both sides of the crate. Turn away, then look back.";
+        public const string Unwind = "Dinner starts soon. Catch up with your team or head to the fire.";
+        public const string WaitForGroup = "Check the team chat for Morgan's next post.";
+        public const string Evening = "Stay near the fire. Listen to the conversations around you.";
+        public const string NoNotes = "Nobody's made up their mind about you yet.";
+        public const string Deflection = "Tomorrow, champ! No shop talk on the island.";
+        public const string AppIntro = "Talk out loud to people nearby. Choose a name below, then type a line.";
+        public const string AskAnother = "Choose a different coworker for your second request.";
+        public const string RightGuess = "Right! You caught the lie.";
+        public const string WrongGuess = "Wrong. That one was true.";
+        public const string SleepPrompt = "E   /   Sleep";
+        public const string EndTitle = "Day 0 complete";
+
+        // The teller can react to being called out without rewriting an authored truth.
+        public static IReadOnlyList<string> GuessReactions(SocialEvent e, string responder)
+        {
+            if (!e.GuessCorrect.HasValue || e.TargetId != responder) return null;
+            return e.GuessCorrect.Value
+                ? new[] { "You got me.", "Fine, that was the lie.", "I was hoping you'd fall for that one.", "Guilty. Can we leave this out of my review?" }
+                : new[] { "That one's true, actually.", "You think I'd make that up?", "Believe it or not, that really is true.", "Ouch. That's one of my truths." };
+        }
+
+        // Even if the model echoes a leading question, Greg cannot confirm tomorrow's news.
+        public static string GuardReply(string id, string question, string reply)
+        {
+            if (id != Greg) return reply;
+            string topic = (question + " " + reply).ToLowerInvariant();
+            if (System.Text.RegularExpressions.Regex.IsMatch(topic, @"\bwork\b")) return Deflection;
+            foreach (string word in new[] { "audit", "layoff", "lay off", "laid off", "downsizing", "restructur", "expense", "fired", "budget", "job cut" })
+                if (topic.Contains(word)) return Deflection;
+            return reply;
+        }
 
         /// <summary>
         /// Greg on rails: cheesy, upbeat, and he knows nothing the LLM could leak. Layoffs, the audit and the
@@ -23,7 +59,7 @@ namespace TeamBuilding.Social
             {
                 Fact.Always("g1_trust_fall", "Tomorrow, nine sharp: trust fall at the cliff lookout! Ropes, harness, the works."),
                 Fact.Always("g2_tonight", "Tonight is about bonding: dinner by the fire and two truths and a lie."),
-                Fact.Always("g3_no_shop_talk", "Whenever anyone asks about work news: 'Tomorrow, champ! No shop talk on the island.'"),
+                Fact.Always("g3_no_shop_talk", "Whenever anyone asks about work news: '" + Deflection + "'"),
                 Fact.Always("g4_team_lead", "He picked the player as team lead for the weekend because 'fresh eyes, fresh energy'.")
             },
             fearLie: "", fearMakesLie: false);
@@ -73,14 +109,14 @@ namespace TeamBuilding.Social
             new TutorialStep("walk", PlayerAction.Moved, "WASD to walk to the beach camp."),
             new TutorialStep("look", PlayerAction.LookedAround, "Move the mouse to look around."),
             new TutorialStep("open_app", PlayerAction.OpenedApp, "Your phone buzzed. Press Tab to open the company app."),
-            new TutorialStep("talk", PlayerAction.Talked, "Ask two coworkers to help carry supplies. Max 15 words a line.", 2),
-            new TutorialStep("push", PlayerAction.Pushed, "Hold E on a yellow pad to carry the supply crate together."),
+            new TutorialStep("talk", PlayerAction.Talked, "Walk up to the team. Tab / Talk  •  Pick two names in turn. Ask for help in 15 words or less.", 2),
+            new TutorialStep("push", PlayerAction.Pushed, "Tab closes the app. Find the crate on the way to camp. Hold E on a yellow pad."),
             new TutorialStep("notice_slacker", PlayerAction.NoticedSlacker, "Someone stopped working while you weren't looking. Turn around."),
-            new TutorialStep("read_dm", PlayerAction.ReadDm, "Sam messaged you. Open their chat."),
+            new TutorialStep("read_dm", PlayerAction.ReadDm, "Tab / Chats  •  Read Sam's message when it arrives."),
             new TutorialStep("reply_dm", PlayerAction.RepliedDm, "Reply to Sam. DMs are private; nobody else sees them."),
             new TutorialStep("group", PlayerAction.PostedInGroup, "Morgan posted in the team chat. Everyone reads the group, so choose your words."),
             new TutorialStep("icebreaker", PlayerAction.GuessedIcebreaker, "Dinner: guess everyone's lie. Say what you think out loud.", 2),
-            new TutorialStep("sleep", PlayerAction.Slept, "Go to your tent and press E to sleep.")
+            new TutorialStep("sleep", PlayerAction.Slept, "Find your tent by the fire, marked with a mint flag. Press E to sleep.")
         };
 
         public static IReadOnlyList<StoryBeat> Beats() => new[]

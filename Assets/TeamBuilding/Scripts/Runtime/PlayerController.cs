@@ -55,7 +55,7 @@ public sealed class PlayerController : MonoBehaviour
             remaining -= Time.deltaTime;
             return;
         }
-        if (game.app.IsOpen) return;
+        if (game.app.IsOpen || game.Intro && game.Intro.Choosing) return;
 
         var look = map["Look"].ReadValue<Vector2>() * Rules.LookSensitivity;
         transform.Rotate(0, look.x, 0);
@@ -67,12 +67,13 @@ public sealed class PlayerController : MonoBehaviour
         var npc = game.bodies.Where(n => Vector3.Distance(n.transform.position, transform.position) <= Rules.ShoveReach &&
             Vector3.Dot(transform.forward, n.transform.position - transform.position) > 0 &&
             game.senses.Clear(transform, n.transform)).OrderBy(n => PerceptionService.Distance(transform, n.transform)).FirstOrDefault();
-        if (npc && map["Shove"].WasPressedThisFrame())
+        if (npc && (!game.Intro || !game.Intro.Seated) && map["Shove"].WasPressedThisFrame())
         {
             game.events.Post(SocialEventKind.Shove, GameSession.Player, npc.Id);
             npc.Knock(transform);
         }
         bool use = map["Interact"].WasPressedThisFrame();
+        if (game.Intro && game.Intro.AtTent(use)) return;
         var clue = game.pickups.FirstOrDefault(p => p.gameObject.activeSelf &&
             Vector3.Distance(p.transform.position, transform.position) <= Rules.PickupRange);
         if (clue)
@@ -80,13 +81,13 @@ public sealed class PlayerController : MonoBehaviour
             game.app.Prompt("E: pick up  /  " + clue.clue.displayName);
             if (use) clue.Collect(game.inventory);
         }
-        else if (game.job.PlayerPoint())
+        else if ((!game.Intro || game.Intro.CanPush) && game.job.PlayerPoint())
         {
             Pushing = map["Push"].IsPressed();
             game.app.Prompt(Pushing ? "Pushing  /  Release E to stop" : "Hold E to push");
             if (Pushing) game.job.Begin();
         }
-        else if (npc)
+        else if (npc && (!game.Intro || !game.Intro.Seated))
         {
             bool following = npc.Behavior == NpcBehavior.Follow;
             bool invite = !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
@@ -105,9 +106,8 @@ public sealed class PlayerController : MonoBehaviour
         var cam = game.view.transform;
         var pivot = transform.position + Vector3.up * 1.65f;
         cam.rotation = transform.rotation * Quaternion.Euler(pitch, 0, 0);
-        var back = -cam.forward;
-        float length = Physics.SphereCast(pivot, .2f, back, out var hit, 5, LayerMask.GetMask("Occluder"))
-            ? hit.distance : 5;
-        cam.position = pivot + back * length;
+        var offset = cam.right * Rules.ShoulderOffset - cam.forward * Rules.CameraDistance;
+        cam.position = Physics.SphereCast(pivot, .2f, offset.normalized, out var hit, offset.magnitude, LayerMask.GetMask("Occluder"))
+            ? pivot + offset.normalized * hit.distance : pivot + offset;
     }
 }

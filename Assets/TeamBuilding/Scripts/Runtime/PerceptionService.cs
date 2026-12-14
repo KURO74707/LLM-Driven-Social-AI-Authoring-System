@@ -18,8 +18,14 @@ public sealed class PerceptionService : MonoBehaviour
         return !Physics.Linecast(a.position + head, b.position + head, mask, QueryTriggerInteraction.Ignore);
     }
 
-    public bool Watched(Transform npc) => Perception.CanSee(Distance(game.player.transform, npc),
-        Clear(game.player.transform, npc), game.director.Tuning);
+    public bool Heard(Transform npc) => Perception.CanHear(Distance(game.player.transform, npc), game.director.Tuning);
+
+    public bool Watched(Transform npc)
+    {
+        var p = game.view.WorldToViewportPoint(npc.position + Vector3.up);
+        return Perception.PlayerWatches(p.x, p.y, p.z, Distance(game.player.transform, npc),
+            Clear(game.player.transform, npc), game.director.Tuning);
+    }
 
     public IReadOnlyList<string> WitnessesOf(SocialEventKind kind, Transform actor, string actorId)
     {

@@ -8,6 +8,7 @@ namespace TeamBuilding.Social
     public sealed class IslandTuning
     {
         public float WalkSpeed = 5, LookSensitivity = .14f, Gravity = 20;
+        public float ShoulderOffset = .65f, CameraDistance = 2.6f;
         public float ShoveReach = 1.5f, ShoveDistance = 1.5f, StumbleSeconds = .3f;
         public float FaceRange = 4, AvoidDistance = 6, SpeechSeconds = 4;
         public float PickupRange = 2, JobStartRange = 5, PushTolerance = .85f, KeepAwayFromCrate = 3;
@@ -37,6 +38,7 @@ namespace TeamBuilding.Social
     {
         private readonly List<SocialEvent> items = new();
         public bool Full => items.Count >= 4;
+        public bool Empty => items.Count == 0;
         public bool Enqueue(SocialEvent e)
         {
             if (Full)

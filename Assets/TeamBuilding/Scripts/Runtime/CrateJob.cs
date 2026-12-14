@@ -19,7 +19,9 @@ public sealed class CrateJob : MonoBehaviour
     {
         start = transform.position;
         waterStart = tide.position;
-        State = new JobState(game.day.jobId, game.Rules.RequiredBodies, game.Rules.HaulSeconds);
+        State = game.Intro
+            ? new JobState("arrival_crate", game.Rules.RequiredBodies, game.Intro.tuning.HaulSeconds)
+            : new JobState(game.day.jobId, game.Rules.RequiredBodies, game.Rules.HaulSeconds);
     }
 
     // Query the authored trigger volumes directly so a press works on the entry frame.
@@ -34,6 +36,11 @@ public sealed class CrateJob : MonoBehaviour
     public void Begin()
     {
         if (Active) return;
+        if (game.Intro)
+        {
+            if (game.Intro.CanPush) game.Intro.StartCarry();
+            return;
+        }
         game.director.JobInProgress = true;
         game.director.Scene = "Day 1. The crew is hauling the supply crate uphill before high tide.";
         foreach (var body in game.bodies) body.Assign();
@@ -54,7 +61,7 @@ public sealed class CrateJob : MonoBehaviour
 
     public void Advance(float dt)
     {
-        tide.position = Vector3.Lerp(waterStart, start, game.Seconds / game.director.Tuning.DayOneTideSeconds);
+        if (!game.Intro) tide.position = Vector3.Lerp(waterStart, start, game.Seconds / game.director.Tuning.DayOneTideSeconds);
         if (!Active) return;
         effort.Clear();
         var held = game.player.Pushing ? PlayerPoint() : null;
@@ -64,11 +71,14 @@ public sealed class CrateJob : MonoBehaviour
                 PerceptionService.Distance(pair.Key.transform, pair.Value.transform) <= game.Rules.PushTolerance)
                 effort[pair.Key.Id] = pair.Key.WorkRate;
 
+        // Keep the lesson available even if the player never looks away during the haul.
+        if (game.Intro && game.Intro.PauseHaul) return;
         State.Tick(dt, effort, GameSession.Player);
         var next = Vector3.Lerp(start, drop.position, State.Progress);
         transform.position = next;
         if (held) game.player.Carry(held.transform.position);
-        Report(false);
+        if (!game.Intro) Report(false);
+        else if (State.IsComplete) Finish();
     }
 
     private void Report(bool force)
@@ -81,6 +91,11 @@ public sealed class CrateJob : MonoBehaviour
     {
         Report(true);
         game.director.JobInProgress = false;
+        if (game.Intro)
+        {
+            foreach (var body in game.bodies) body.Stop();
+            return;
+        }
         if (State.IsComplete) return;
         game.events.Post(SocialEventKind.LeadFromBack, GameSession.Player, origin: transform);
         gameObject.SetActive(false);
