@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7918a6b9a81d7746b8290d36b8fb251, type: 3}
+  m_Name: ArtStyleSettings
+  m_EditorClassIdentifier: Assembly-CSharp::ArtStyleSettings
+  pixelLook: 1
+  renderHeight: 270
+  ditherStrength: 0.5
+  palette: {fileID: 2800000, guid: 71182e10ce41e9549a8f47c22a214734, type: 3}
+  paletteShader: {fileID: 4800000, guid: 62e4e5601d45a644ab9f55368f7a14a8, type: 3}
+  toonShader: {fileID: 4800000, guid: 3d71cf67b816c6945982751cbfc399b1, type: 3}
+  fogColor: {r: 0.49019608, g: 0.5568628, b: 0.3019608, a: 1}
+  fogStart: 12
+  fogEnd: 35
+  shadowDistance: 40
+  lowerBand: 0.18
+  upperBand: 0.66
+  bandSoftness: 0.035
+  grassClumps: 360
+  grassHeight: 0.43
+  sway: 0.06
+  grassColor: {r: 0.49411765, g: 0.627451, b: 0.2784314, a: 1}
+  headScale: 1.35
+  playerHeadScale: 1.12
+  jacketHeight: 0.84
+  swatches:
+  - materialName: 23425D
+    color: {r: 0.33333334, g: 0.34509805, b: 0.21176471, a: 1}
+  - materialName: 256B63
+    color: {r: 0.47058824, g: 0.57254905, b: 0.3019608, a: 1}
+  - materialName: 288593
+    color: {r: 0.3137255, g: 0.49803922, b: 0.4862745, a: 1}
+  - materialName: 51596A
+    color: {r: 0.4509804, g: 0.4745098, b: 0.34509805, a: 1}
+  - materialName: 64E1DB
+    color: {r: 0.3215686, g: 0.5137255, b: 0.5176471, a: 1}
+  - materialName: 705DB8
+    color: {r: 0.6784314, g: 0.7137255, b: 0.5921569, a: 1}
+  - materialName: 7A996B
+    color: {r: 0.57254905, g: 0.6784314, b: 0.34117648, a: 1}
+  - materialName: 884F38
+    color: {r: 0.5019608, g: 0.5176471, b: 0.3411765, a: 1}
+  - materialName: B1AE75
+    color: {r: 0.6117647, g: 0.6745098, b: 0.44705883, a: 1}
+  - materialName: D19C68
+    color: {r: 0.7294118, g: 0.7372549, b: 0.5686275, a: 1}
+  - materialName: E8BE83
+    color: {r: 0.7607843, g: 0.79607844, b: 0.6156863, a: 1}
+  - materialName: ED7042
+    color: {r: 0.7529412, g: 0.6745098, b: 0.40784314, a: 1}
+  - materialName: FFC544
+    color: {r: 0.7254902, g: 0.8117647, b: 0.4117647, a: 1}
+  - materialName: FFF0BC
+    color: {r: 0.9137255, g: 0.84705883, b: 0.7294118, a: 1}
+  - materialName: 101420
+    color: {r: 0.25882354, g: 0.26666668, b: 0.14901961, a: 1}
+  - materialName: 53FFD0
+    color: {r: 0.5529412, g: 0.6901961, b: 0.4627451, a: 1}
+  - materialName: AD744F
+    color: {r: 0.6078431, g: 0.6196078, b: 0.4745098, a: 1}
+  - materialName: FF860D
+    color: {r: 0.6823529, g: 0.7686275, b: 0.3686275, a: 1}
+  evidence: {r: 0.6039216, g: 0.3529412, b: 0.23529412, a: 1}

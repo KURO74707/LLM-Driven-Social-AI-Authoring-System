@@ -1,0 +1,170 @@
+{
+    "name": "TeamBuilding",
+    "maps": [
+        {
+            "name": "Island",
+            "id": "7771147c-953f-4ac0-8e53-34cef11d33a1",
+            "actions": [
+                {
+                    "name": "Move",
+                    "id": "16601c2a-3f51-4715-8198-ea7c95cd10a6",
+                    "type": "Value",
+                    "expectedControlType": "Vector2"
+                },
+                {
+                    "name": "Look",
+                    "id": "d18cd2dc-7ca0-429f-8415-d1e4f0219652",
+                    "type": "Value",
+                    "expectedControlType": "Vector2"
+                },
+                {
+                    "name": "Interact",
+                    "id": "88933a22-e209-462e-8ff6-6662fe64ccfc",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Push",
+                    "id": "e9914712-269c-48e6-8805-87f7271afb68",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Shove",
+                    "id": "b9d88e9c-1d22-459f-8536-c3d21c7487f7",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "App",
+                    "id": "b5ab87e9-632b-4ce3-8dd8-c0e0b88284a2",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Talk",
+                    "id": "75bfa743-3635-4115-aa0c-b93e44786212",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Cancel",
+                    "id": "c5618704-5f74-4e28-a3f9-e3b1b9820a94",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Debug",
+                    "id": "3f3ea081-d566-472f-8b16-861c9c9c6c78",
+                    "type": "Button",
+                    "expectedControlType": "Button"
+                }
+            ],
+            "bindings": [
+                {
+                    "id": "864726b8-d895-42d5-8370-a7d3e0729930",
+                    "name": "WASD",
+                    "path": "2DVector",
+                    "action": "Move",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "a9a6382a-62e5-41f5-8d11-8f0e03ec1172",
+                    "name": "up",
+                    "path": "<Keyboard>/w",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "id": "6d91dd7e-6221-4496-80c8-7bd9604d9e0a",
+                    "name": "down",
+                    "path": "<Keyboard>/s",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "id": "cc028f2a-17de-4d00-800f-01d7a861cd74",
+                    "name": "left",
+                    "path": "<Keyboard>/a",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "id": "3c92bfa0-871f-4b9a-83e3-8e36c3488df7",
+                    "name": "right",
+                    "path": "<Keyboard>/d",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "id": "a5a494c4-d95e-4b27-845c-fdde8ae2342c",
+                    "name": "",
+                    "path": "<Mouse>/delta",
+                    "action": "Look",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "f8486ad6-d127-4796-85b4-613458feea0d",
+                    "name": "",
+                    "path": "<Keyboard>/e",
+                    "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "e59298b9-eefe-4acf-88bb-01f147f4e854",
+                    "name": "",
+                    "path": "<Keyboard>/e",
+                    "action": "Push",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "a34a5d25-772e-4d80-851d-148594665844",
+                    "name": "",
+                    "path": "<Keyboard>/f",
+                    "action": "Shove",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "07d3990b-45c2-41c0-88a4-7600e1f83241",
+                    "name": "",
+                    "path": "<Keyboard>/tab",
+                    "action": "App",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "id": "caec37c7-467c-4c03-9741-5574fb88a3e9",
+                    "path": "<Keyboard>/enter",
+                    "action": "Talk"
+                },
+                {
+                    "id": "a0174238-4309-4336-bd68-2552d46f0936",
+                    "path": "<Keyboard>/t",
+                    "action": "Talk"
+                },
+                {
+                    "id": "179bad58-6d81-452d-bf5e-5b0dd3614272",
+                    "path": "<Keyboard>/escape",
+                    "action": "Cancel"
+                },
+                {
+                    "id": "7e9997d6-f05a-4fa5-8486-06fb63335103",
+                    "name": "",
+                    "path": "<Keyboard>/f1",
+                    "action": "Debug",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ]
+}
