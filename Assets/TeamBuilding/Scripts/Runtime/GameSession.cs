@@ -40,6 +40,7 @@ public sealed class GameSession : MonoBehaviour
         else director.Situation = NpcPromptBuilder.AfterDeathSituation;
         Budget = new LineBudget(director.Tuning.DayOneLineBudget);
         debugPanel.ReadOnly = true;
+        if (day.art) view.gameObject.AddComponent<IslandArt>().Initialize(day.art);
         director.ReplyWitnesses = id => senses.WitnessesOf(SocialEventKind.Dialogue, Actor(id), id);
         director.AgendaFit = id => Body(id).agendaFit;
         director.Replied += OnReply;
