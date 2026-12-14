@@ -76,6 +76,17 @@ namespace TeamBuilding.Social
         public int DayOneLineBudget = 8;
         public float DayOneTideSeconds = 360f;
 
+        // Day 2 (SOS sign)
+        public int DayTwoLineBudget = 8;
+        public float DayTwoSunsetSeconds = 420f;   // all logs must be placed before sunset
+
+        // Evening campfire
+        public int CampfireLineBudget = 5;
+        public float GossipStrength = 0.5f;         // a retold act lands at this fraction of what the witness felt...
+        public float GossipMinTrust = 30f;          // ...times the listener's Trust in the teller / 100; below this they don't believe it
+        public float GossipMinChange = 6f;          // only acts that moved the witness at least this much (largest single value) get retold
+        public int GossipMaxPerListener = 2;        // each NPC hears at most this many stories per evening
+
         // Player input
         public int MaxWordsPerLine = 15;
         public int MaxResponders = 2;
