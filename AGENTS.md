@@ -23,6 +23,7 @@ If a spec is ambiguous or wrong, don't guess silently: implement the most reason
 ## Design decisions that affect code
 
 - **Camera: close third-person, over the shoulder** (decided 2026-12-14). The player only sees what's in front of them, which supports deduction from partial information. Never add a top-down or free camera to gameplay scenes (an orthographic shot for documentation is fine).
+- **Talking out loud = bottom-left chat box; texting = phone** (decided 2026-12-14). Spoken lines, replies the player can hear and muffled speech go in the chat box (`ProximityChat`, `ProximityChatLog`); group chat, DMs, evidence and notes stay in the company app. You talk to whoever is at the centre of the screen; the UI only ever names listeners who are on screen. Spec: `Documentation/TeamBuilding/specs/proximity-chat.md`.
 - **"The player is watching" means on screen**: `Perception.PlayerWatches` (in camera view, in range, line of sight). NPCs behind the player are unwatched and may slack or whisper. Don't show a vision cone or any UI that reveals what's happening behind the player.
 
 ## Environment

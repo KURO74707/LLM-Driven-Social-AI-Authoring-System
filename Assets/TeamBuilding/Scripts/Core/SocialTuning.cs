@@ -49,6 +49,14 @@ namespace TeamBuilding.Social
         public float HearingRadius = 8f;            // normal speaking voice
         public float SightRadius = 20f;             // physical acts need line of sight too
         public float ScreenEdgeMargin = 0.05f;      // an NPC must be this far inside the screen edge to count as watched
+        public float MuffledRadius = 14f;           // beyond earshot but within this, speech shows as muffled fragments
+
+        // Face-to-face chat box (bottom left)
+        public float AddressAimRadius = 0.2f;       // screen heights from centre: look at someone to talk to them
+        public float ChatLineSeconds = 8f;          // closed box: a line stays fully visible this long
+        public float ChatFadeSeconds = 2f;          // then fades out over this long
+        public int ChatVisibleLines = 6;            // closed box shows at most this many recent lines
+        public int ChatHistoryLines = 100;          // open box scrolls back this far
 
         // Autonomous NPC behavior
         public float FearKeepAwayThreshold = 60f;   // fear tell: stays at least KeepAwayDistance from the player
