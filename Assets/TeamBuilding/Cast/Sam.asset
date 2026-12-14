@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097f4d2c725b9b347801001f7053e4cf, type: 3}
+  m_Name: Sam
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDefinitionAsset
+  id: sam
+  displayName: Sam
+  role: the anxious summer intern
+  persona: Eager, jittery, over-apologizes, desperate for a good reference. Says yes to everything.
+  agenda: Get on the boat. Get a good reference.
+  pride: 1
+  courage: 1
+  agreeableness: 5
+  ambition: 3
+  status: 1
+  startTrust: 50
+  startRespect: 50
+  startFear: 0
+  startAnger: 10
+  hotButtons:
+  - id: performance_review
+    description: any mention of performance reviews or references
+  - id: ignored
+    description: being ignored or talked over
+  - id: left_behind
+    description: anything about who gets left behind on the island
+  facts:
+  - id: s1_saw_morgan
+    text: I saw Morgan's hand reach out right before Greg fell.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: s2_took_photo
+    text: I was taking a photo for the app's team culture feed when it happened.
+    routes:
+    - minTrust: 50
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: s3_shows_photo
+    text: Here, look at the photo I took. It shows the moment he fell.
+    routes:
+    - minTrust: 65
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts:
+      - s2_took_photo
+      requiresHotButton: 0
+    - minTrust: -1
+      minRespect: 65
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts:
+      - s2_took_photo
+      requiresHotButton: 0
+    - minTrust: -1
+      minRespect: -1
+      minFear: 60
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  fearLie: Yes. Yes, whatever you say, that's what happened, I'm sure of it.
+  fearMakesLie: 1

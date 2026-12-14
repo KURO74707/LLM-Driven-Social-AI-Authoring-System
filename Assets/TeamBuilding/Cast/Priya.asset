@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097f4d2c725b9b347801001f7053e4cf, type: 3}
+  m_Name: Priya
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDefinitionAsset
+  id: priya
+  displayName: Priya
+  role: the HR business partner
+  persona: Calm, polished, speaks in policy. Smiles while threatening paperwork. Secretly guilty.
+  agenda: Keep it an accident. Protect herself and the company.
+  pride: 3
+  courage: 3
+  agreeableness: 4
+  ambition: 3
+  status: 3
+  startTrust: 50
+  startRespect: 50
+  startFear: 0
+  startAnger: 10
+  hotButtons:
+  - id: liability
+    description: talk of liability, lawsuits or blame on the company
+  - id: company_robot
+    description: being called a company robot or heartless
+  - id: policy_broken
+    description: suggestions that someone broke policy
+  facts:
+  - id: p1_accident
+    text: It was a tragic accident. Equipment failure. I'm documenting it.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: p2_layoffs_planned
+    text: There was a restructuring announcement planned for day two.
+    routes:
+    - minTrust: 55
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: p3_spoke_to_morgan
+    text: I spoke to Morgan privately right before the trust fall. About the layoffs.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence:
+      - c4_incident_report
+      requiredFacts: []
+      requiresHotButton: 0
+    - minTrust: -1
+      minRespect: 70
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  fearLie: I'll need to document this as a threat. This conversation is over.
+  fearMakesLie: 1
