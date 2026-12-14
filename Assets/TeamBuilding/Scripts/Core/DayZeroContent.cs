@@ -73,7 +73,7 @@ namespace TeamBuilding.Social
             new TutorialStep("walk", PlayerAction.Moved, "WASD to walk to the beach camp."),
             new TutorialStep("look", PlayerAction.LookedAround, "Move the mouse to look around."),
             new TutorialStep("open_app", PlayerAction.OpenedApp, "Your phone buzzed. Press Tab to open the company app."),
-            new TutorialStep("talk", PlayerAction.Talked, "Ask two coworkers to help carry supplies. Max 15 words a line.", 2),
+            new TutorialStep("talk", PlayerAction.Talked, "Look at a coworker and press Enter to talk. Ask two to help carry supplies (15 words max).", 2),
             new TutorialStep("push", PlayerAction.Pushed, "Hold E on a yellow pad to carry the supply crate together."),
             new TutorialStep("notice_slacker", PlayerAction.NoticedSlacker, "Someone stopped working while you weren't looking. Turn around."),
             new TutorialStep("read_dm", PlayerAction.ReadDm, "Sam messaged you. Open their chat."),

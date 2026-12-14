@@ -15,6 +15,7 @@ When this is done Emily should be able to play Day 0 into Day 1 without being to
 - **Light carry-over.** How NPCs feel about the player at the end of Day 0 carries into Day 1, capped at ±15 per value. Only feelings toward the player carry, never facts or clues, so Day 0 can never lock the mystery. The end-of-day card shows up to 3 notes such as "Morgan noticed you cut them off."
 - **Greg is LLM-driven on rails.** Story beats are scripted text. Free chat with Greg goes through the normal Director with his fact sheet, which contains no layoff or audit information, so nothing he says can contradict Day 1.
 - **Same camera and controls as Day 1** (over-the-shoulder, Input System only).
+- **Talking out loud uses the bottom-left chat box** ([proximity-chat.md](proximity-chat.md), decided Dec 14). The phone is only for group chat, DMs, evidence and notes. Build the chat box on this branch before the `talk` step.
 
 ## Out of scope
 
@@ -68,7 +69,7 @@ Owns the day. On start:
 
 | Channel | Do |
 | --- | --- |
-| `Say` | Speech bubble over the speaker, also added to the dialogue log. Submit as a `Dialogue` event from the speaker with witnesses from `PerceptionService` (so NPCs can react to Greg). |
+| `Say` | Speech bubble over the speaker (if on screen), and `log.Heard(...)` into the chat box log. Submit as a `Dialogue` event from the speaker with witnesses from `PerceptionService` (so NPCs can react to Greg). |
 | `GroupChat` | `inbox.Post(ChatInbox.GroupId, speaker, text, scripted: true)`; notification toast. Do **not** submit scripted messages to the Director. |
 | `DirectMessage` | `inbox.Post(ChatInbox.DmId(speaker), speaker, text, true)`; toast. |
 | `Notification` | System toast only. |
@@ -86,7 +87,7 @@ Replace `[Player]` in beat text with the player's name before showing it.
 | `Moved` | Player moved 3 m from spawn |
 | `LookedAround` | Camera yaw changed 90° total |
 | `OpenedApp` | App opened (Tab) |
-| `Talked` | Player line submitted as a `Dialogue` event to an NPC (needs 2) |
+| `Talked` | Player line sent from the chat box as a `Dialogue` event (needs 2) |
 | `Pushed` | Player is a crate contributor for 2 s |
 | `NoticedSlacker` | During the crate step, one NPC (lowest willingness; Alex if tied) stops pushing when off screen. Report when the player puts them back on screen (`Perception.PlayerWatches`). Scripted, not a social rule. |
 | `ReadDm` | Sam's DM thread opened |
@@ -104,7 +105,7 @@ Extend `CompanyApp` (Phase 2) with a Chats tab backed by `ChatInbox`:
 
 - Thread list: group "Team Offsite 2026" first, then one DM per NPC incl. Greg. Unread badge per thread and on the app icon (`TotalUnread`).
 - Opening a thread calls `MarkRead()` and shows messages with sender names; scripted ones look the same as live ones.
-- Input: same 15-word field and `LineBudget` as Day 1 dialogue. On send:
+- Input: same 15-word limit and `LineBudget` as the chat box. On send:
   1. `inbox.Post(threadId, Player, text, false)`
   2. `var e = inbox.ToEvent(seq, threadId, Player, text, addressedId)` (`addressedId` = an NPC picked from an optional "@" dropdown in the group; null otherwise)
   3. queue `e` in `SocialEventQueue` (the same one as spoken lines).
@@ -118,7 +119,7 @@ Implement the three `StoryBeat.StageCue` values. Keep them as cheap animations o
 | Cue | What happens |
 | --- | --- |
 | `move_to_dinner` | All NPCs walk to their firepit seat; light goes to night; hint shows "Join everyone at the fire." |
-| `alex_greg_argue` | Alex and Greg walk 6-8 m from the fire and face each other. If the player is within earshot (Perception radius) show the line as subtitles; otherwise show it faintly ("muffled") so the player learns that distance matters. They return after ~8 s. |
+| `alex_greg_argue` | Alex and Greg walk 6-8 m from the fire and face each other. Each line goes through `ProximityChatLog.Heard`, so it is clear in earshot, muffled (`ProximityChat.Muffle`) a little further out, and missing beyond `MuffledRadius`; the player learns that distance matters. They return after ~8 s. |
 | `rope_gear_figure` | A dark, unlabelled capsule crouches at the rope gear in the supply tent for ~6 s, then walks into the dark and despawns. It is never named; do not use any NPC's body or colour. |
 
 ### 6. Dinner icebreaker UI
@@ -158,7 +159,7 @@ Hand the graph and name across scenes with a small `DayHandoff` ScriptableObject
 1. Fresh start: name the character, land at the dock, and reach the end card without outside help, in 10-15 minutes.
 2. Each hint appears once, in order, and disappears when done. F9 skips a stuck step.
 3. Greg welcomes everyone out loud; the app installs; after opening it Greg names the player lead and Morgan reacts in the group.
-4. Talking to two NPCs works with 15-word lines; a 16-word line is rejected.
+4. Talking to two NPCs through the chat box (look + Enter) works with 15-word lines; a 16-word line is rejected.
 5. Pushing the crate with one NPC moves it; one NPC slacks when off screen and goes back to work when the player looks at them.
 6. Sam's DM arrives; replying gets a reply from Sam only, in the DM. Standing next to Morgan while DMing Sam doesn't make Morgan react.
 7. A group message can make 2 people reply in the group chat; no physical actions follow a text.
@@ -167,7 +168,7 @@ Hand the graph and name across scenes with a small `DayHandoff` ScriptableObject
 10. The Alex/Greg argument is readable up close and muffled from far away. The rope figure is unnamed.
 11. Greg's night DM arrives; sleeping shows 0-3 carry-over notes, and Day 1 starts with those feelings (check in the F1 debug panel: no value moved more than 15 from its Day 1 default).
 12. Day 1 still starts directly from its own scene.
-13. All EditMode tests pass in Unity (Core: 54 at time of writing).
+13. All EditMode tests pass in Unity (Core: 63 at time of writing).
 
 ## PR checklist
 
