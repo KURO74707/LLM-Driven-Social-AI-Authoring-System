@@ -34,6 +34,7 @@ public sealed class SocialSandboxPanel : MonoBehaviour
     private void OnEnable()
     {
         director = GetComponent<SocialDirector>();
+        director.Submitted += OnSubmitted;
         director.Evaluated += OnEvaluated;
         director.Replied += OnReplied;
         director.Failed += OnFailed;
@@ -41,6 +42,7 @@ public sealed class SocialSandboxPanel : MonoBehaviour
 
     private void OnDisable()
     {
+        director.Submitted -= OnSubmitted;
         director.Evaluated -= OnEvaluated;
         director.Replied -= OnReplied;
         director.Failed -= OnFailed;
@@ -53,8 +55,13 @@ public sealed class SocialSandboxPanel : MonoBehaviour
         viewSubject = director.Graph.PlayerId;
     }
 
+    public bool ReadOnly { get; set; }
+    public void Toggle() => visible = !visible;
+    private void OnSubmitted(SocialEvent e) => Log($"#{e.Sequence} {e.Kind} • witnesses: {string.Join(", ", e.WitnessIds)}");
+
     private void Update()
     {
+        if (ReadOnly) return;
         var keyboard = Keyboard.current;
         if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) visible = !visible;
     }
@@ -113,12 +120,21 @@ public sealed class SocialSandboxPanel : MonoBehaviour
             var v = graph.Get(npc.Id, viewSubject);
             bool recent = flash.TryGetValue((npc.Id, viewSubject), out float at) && Time.unscaledTime - at < 2f;
             foreach (var value in new[] { v.Trust, v.Respect, v.Fear, v.Anger }) Bar(value, recent);
-            string job = viewSubject == graph.PlayerId ? director.JobWillingness(npc.Id, true, 0).ToString() : "";
+            string job = viewSubject == graph.PlayerId ? director.JobWillingness(npc.Id, true, director.AgendaFit?.Invoke(npc.Id) ?? 0).ToString() : "";
             GUILayout.Label(job, GUILayout.Width(80));
             GUILayout.EndHorizontal();
         }
 
         GUILayout.Space(6);
+        if (!ReadOnly) DrawTools(graph, rich);
+        logScroll = GUILayout.BeginScrollView(logScroll);
+        foreach (var entry in log.Skip(Mathf.Max(0, log.Count - maxLogLines * 4))) GUILayout.Label(entry, rich);
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+    }
+
+    private void DrawTools(SocialGraph graph, GUIStyle rich)
+    {
         GUILayout.Label("<b>Talk</b>", rich);
         GUILayout.BeginHorizontal();
         GUILayout.Label("To:", GUILayout.Width(30));
@@ -175,12 +191,6 @@ public sealed class SocialSandboxPanel : MonoBehaviour
         }
         GUI.enabled = true;
         GUILayout.EndHorizontal();
-
-        GUILayout.Space(6);
-        logScroll = GUILayout.BeginScrollView(logScroll);
-        foreach (var entry in log.Skip(Mathf.Max(0, log.Count - maxLogLines * 4))) GUILayout.Label(entry, rich);
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
     }
 
     private IEnumerable<string> Earshot() => witnesses.ToList();

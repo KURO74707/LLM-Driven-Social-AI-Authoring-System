@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b251bcb3a2b8c7744bead3e7bb74907a, type: 3}
+  m_Name: c1_cut_rope
+  m_EditorClassIdentifier: Assembly-CSharp::ClueDefinitionAsset
+  id: c1_cut_rope
+  displayName: Safety rope
+  description: The trust-fall safety rope. Half of it is cut clean, the rest is torn.
+  revealsPlayerSecret: 0

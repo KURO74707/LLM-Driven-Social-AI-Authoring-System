@@ -7,6 +7,7 @@ using UnityEngine;
 /// <summary>One NPC's reply to an event, after the Director picked them to respond.</summary>
 public sealed class NpcReply
 {
+    public string ActorId;
     public string NpcId;
     public string DisplayName;
     public NPCResponse Response;
@@ -38,7 +39,10 @@ public sealed class SocialDirector : MonoBehaviour
 
     public SocialGraph Graph { get; private set; }
     public SocialTuning Tuning => tuning;
-    public string PlayerName => playerName;
+    public string PlayerName { get => playerName; set => playerName = value; }
+    public Func<string, IReadOnlyList<string>> ReplyWitnesses;
+    public Func<string, int> AgendaFit;
+    public event Action<SocialEvent> Submitted;
     public string Scene { get => scene; set => scene = value; }
     public bool JobInProgress { get => jobInProgress; set => jobInProgress = value; }
     public bool IsBusy { get; private set; }
@@ -87,6 +91,7 @@ public sealed class SocialDirector : MonoBehaviour
         if (socialEvent == null) return;
         if (IsBusy) { Fail("The Director is still evaluating the previous event."); return; }
         if (llm == null || !llm.isActiveAndEnabled) { Fail("No active LLMClient."); return; }
+        Submitted?.Invoke(socialEvent);
         var witnesses = DirectorProtocol.ScoredWitnesses(Graph, socialEvent);
         if (witnesses.Count == 0)
         {
@@ -97,7 +102,9 @@ public sealed class SocialDirector : MonoBehaviour
         IsBusy = true;
         LastError = null;
         int version = ++requestVersion;
-        string payload = DirectorProtocol.BuildPayload(Graph, socialEvent, history.Skip(Math.Max(0, history.Count - historyLength)));
+        // A batched prompt may only include history known to every scored witness.
+        var shared = history.Where(h => witnesses.All(id => DayOneRules.KnowsEvent(h, id)));
+        string payload = DirectorProtocol.BuildPayload(Graph, socialEvent, shared.TakeLast(historyLength));
         // SendRequest reports every failure, including a refused start, through the error callback.
         llm.SendRequest(payload, new[] { new ChatMessage("system", DirectorProtocol.BuildSystemPrompt(tuning)) },
             raw => OnDirectorReply(version, socialEvent, raw), error => { if (version == requestVersion) Fail(error); },
@@ -134,11 +141,11 @@ public sealed class SocialDirector : MonoBehaviour
         var allowed = FactGate.Evaluate(Graph, npcId, hot != null);
         var feelings = Graph.IsActor(socialEvent.ActorId) && socialEvent.ActorId != npcId ? Graph.Get(npcId, socialEvent.ActorId) : Graph.TowardPlayer(npcId);
         var actions = ActionPolicy.Allowed(feelings, socialEvent.Kind, hot != null, jobInProgress, tuning);
-        Willingness? willingness = jobInProgress ? JobWillingness(npcId, true, 0) : (Willingness?)null;
+        Willingness? willingness = jobInProgress ? JobWillingness(npcId, true, AgendaFit?.Invoke(npcId) ?? 0) : (Willingness?)null;
         string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, willingness, playerName, scene, actions);
         string user = Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
-            recent_history = history.Skip(Math.Max(0, history.Count - historyLength)).Select(h => new
+            recent_history = history.Where(h => DayOneRules.KnowsEvent(h, npcId)).TakeLast(historyLength).Select(h => new
             {
                 who = h.ActorId == Graph.PlayerId ? playerName : Graph.TryGetNpc(h.ActorId, out var a) ? a.DisplayName : h.ActorId,
                 what = h.Describe()
@@ -159,9 +166,9 @@ public sealed class SocialDirector : MonoBehaviour
                 }
                 FactGate.Commit(Graph, npcId, allowed);
                 var replyEvent = new SocialEvent(NextSequence(), SocialEventKind.Dialogue, npcId, null, response.dialogue,
-                    socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId));
+                    ReplyWitnesses?.Invoke(npcId) ?? socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId));
                 Remember(replyEvent);
-                var reply = new NpcReply { NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
+                var reply = new NpcReply { ActorId = socialEvent.ActorId, NpcId = npcId, DisplayName = npc.DisplayName, Response = response, AllowedFacts = allowed };
                 if (debugLogs) Debug.Log($"[SOCIAL REPLY] {npc.DisplayName} ({response.action_type ?? "null"}): {response.dialogue}\nAction: {response.action}", this);
                 Replied?.Invoke(reply);
             }

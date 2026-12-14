@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0382962205e45314b84dce8750734a1b, type: 3}
+  m_Name: DayOne
+  m_EditorClassIdentifier: Assembly-CSharp::DayOneAsset
+  tuning:
+    WalkSpeed: 5
+    LookSensitivity: 0.14
+    Gravity: 20
+    ShoveReach: 1.5
+    ShoveDistance: 1.5
+    StumbleSeconds: 0.3
+    FaceRange: 4
+    AvoidDistance: 6
+    SpeechSeconds: 4
+    PickupRange: 2
+    JobStartRange: 5
+    PushTolerance: 0.85
+    KeepAwayFromCrate: 3
+    RequiredBodies: 2
+    HaulSeconds: 90
+  jobId: day1_crate
+  saved: Crate saved
+  lost: Crate lost
+  scared: won't meet your eyes.
+  impressed: is quietly impressed.
+  neutral: looks out at the water.
+  fear: 60
+  respect: 65
