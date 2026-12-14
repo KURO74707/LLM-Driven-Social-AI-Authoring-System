@@ -3,6 +3,8 @@ using TeamBuilding.Social;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Update the view before NPCs evaluate supervision on the same frame.
+[DefaultExecutionOrder(-100)]
 public sealed class PlayerController : MonoBehaviour
 {
     public GameSession game;
@@ -11,8 +13,16 @@ public sealed class PlayerController : MonoBehaviour
     public bool Pushing { get; private set; }
     private InputActionMap map;
     private Vector3 stumble;
-    private float remaining, velocity, pitch = 18;
+    private float remaining, velocity, pitch;
+    private int occluders;
     private IslandTuning Rules => game.Rules;
+
+    private void Start()
+    {
+        pitch = Mathf.Clamp(Rules.InitialPitch, IslandTuning.MinPitch, IslandTuning.MaxPitch);
+        occluders = LayerMask.GetMask("Occluder");
+        PlaceCamera();
+    }
 
     private void OnEnable()
     {
@@ -40,6 +50,7 @@ public sealed class PlayerController : MonoBehaviour
         // the CharacterController's minimum movement distance.
         var offset = Vector3.ProjectOnPlane(grip - transform.position, Vector3.up);
         motor.Move(offset);
+        PlaceCamera();
     }
 
     private void Update()
@@ -53,20 +64,20 @@ public sealed class PlayerController : MonoBehaviour
         {
             motor.Move(stumble * Mathf.Min(Time.deltaTime, remaining));
             remaining -= Time.deltaTime;
+            PlaceCamera();
             return;
         }
         if (game.app.IsOpen) return;
 
         var look = map["Look"].ReadValue<Vector2>() * Rules.LookSensitivity;
         transform.Rotate(0, look.x, 0);
-        pitch = Mathf.Clamp(pitch - look.y, -10, 68);
+        pitch = Mathf.Clamp(pitch - look.y, IslandTuning.MinPitch, IslandTuning.MaxPitch);
         var move = map["Move"].ReadValue<Vector2>();
         velocity = motor.isGrounded ? -1 : velocity - Rules.Gravity * Time.deltaTime;
         motor.Move((transform.TransformDirection(move.x, 0, move.y) * Rules.WalkSpeed + Vector3.up * velocity) * Time.deltaTime);
 
-        var npc = game.bodies.Where(n => Vector3.Distance(n.transform.position, transform.position) <= Rules.ShoveReach &&
-            Vector3.Dot(transform.forward, n.transform.position - transform.position) > 0 &&
-            game.senses.Clear(transform, n.transform)).OrderBy(n => PerceptionService.Distance(transform, n.transform)).FirstOrDefault();
+        PlaceCamera();
+        var npc = game.senses.InteractionTarget();
         if (npc && map["Shove"].WasPressedThisFrame())
         {
             game.events.Post(SocialEventKind.Shove, GameSession.Player, npc.Id);
@@ -100,14 +111,18 @@ public sealed class PlayerController : MonoBehaviour
         }
     }
 
-    private void LateUpdate()
+    private void PlaceCamera()
     {
-        var cam = game.view.transform;
-        var pivot = transform.position + Vector3.up * 1.65f;
-        cam.rotation = transform.rotation * Quaternion.Euler(pitch, 0, 0);
-        var back = -cam.forward;
-        float length = Physics.SphereCast(pivot, .2f, back, out var hit, 5, LayerMask.GetMask("Occluder"))
-            ? hit.distance : 5;
-        cam.position = pivot + back * length;
+        game.view.fieldOfView = Mathf.Clamp(Rules.CameraFov, IslandTuning.MinFov, IslandTuning.MaxFov);
+        var pivot = transform.position + Vector3.up * Rules.CameraHeight;
+        var rotation = transform.rotation * Quaternion.Euler(pitch, 0, 0);
+        float shoulder = Mouse.current?.rightButton.isPressed == true ? -Rules.ShoulderOffset : Rules.ShoulderOffset;
+        // Sweep the whole diagonal so the shoulder can't poke through a corner.
+        var offset = rotation * new Vector3(shoulder, 0, -Rules.CameraDistance);
+        offset = Vector3.ClampMagnitude(offset, IslandTuning.MaxCameraDistance);
+        if (Physics.SphereCast(pivot, Rules.CameraRadius, offset.normalized, out var hit,
+                offset.magnitude, occluders, QueryTriggerInteraction.Ignore))
+            offset = offset.normalized * hit.distance;
+        game.view.transform.SetPositionAndRotation(pivot + offset, rotation);
     }
 }

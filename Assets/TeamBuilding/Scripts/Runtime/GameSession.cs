@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TeamBuilding.Social;
 using UnityEngine;
@@ -16,6 +17,7 @@ public sealed class GameSession : MonoBehaviour
     public CompanyApp app;
     public Camera view;
     public readonly EvidenceInventory inventory = new();
+    private readonly List<Rect> visibleLabels = new();
     public LineBudget Budget { get; private set; }
     public string PlayerName { get; private set; }
     public bool Running { get; private set; }
@@ -38,8 +40,11 @@ public sealed class GameSession : MonoBehaviour
     private void OnReply(NpcReply reply)
     {
         if (!Running) return;
-        Body(reply.NpcId).Respond(reply);
-        app.Reply(reply);
+        var speaker = Body(reply.NpcId);
+        speaker.Respond(reply);
+        // The player may have moved since the event that prompted the reply.
+        if (Perception.CanHear(PerceptionService.Distance(player.transform, speaker.transform), director.Tuning))
+            app.Reply(reply);
     }
 
     public void Begin(string input)
@@ -52,7 +57,13 @@ public sealed class GameSession : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!Running) return;
+        if (Running) AdvanceDay();
+        visibleLabels.Clear();
+        foreach (var body in bodies) body.PlaceLabels(visibleLabels);
+    }
+
+    private void AdvanceDay()
+    {
         float dt = Mathf.Min(Time.deltaTime, Left);
         Seconds += dt;
         job.Advance(dt);

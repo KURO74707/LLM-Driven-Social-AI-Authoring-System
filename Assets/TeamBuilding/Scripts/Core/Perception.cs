@@ -46,6 +46,14 @@ namespace TeamBuilding.Social
             return onScreen && CanSee(distance, hasLineOfSight, tuning);
         }
 
+        /// <summary>Squared distance to screen center in units of screen height.</summary>
+        public static float AimDistanceSquared(float viewportX, float viewportY, float aspect)
+        {
+            float x = (viewportX - .5f) * aspect;
+            float y = viewportY - .5f;
+            return x * x + y * y;
+        }
+
         public static IReadOnlyList<string> Witnesses(IEnumerable<Observer> observers, SocialEventKind kind, string actorId, SocialTuning tuning) =>
             (observers ?? Enumerable.Empty<Observer>())
                 .Where(o => o.NpcId != actorId && Perceives(o, kind, tuning))
