@@ -108,7 +108,7 @@ Extend `CompanyApp` (Phase 2) with a Chats tab backed by `ChatInbox`:
   1. `inbox.Post(threadId, Player, text, false)`
   2. `var e = inbox.ToEvent(seq, threadId, Player, text, addressedId)` (`addressedId` = an NPC picked from an optional "@" dropdown in the group; null otherwise)
   3. queue `e` in `SocialEventQueue` (the same one as spoken lines).
-- NPC replies whose `EventKind == Text`: post them into the thread they answer (DM if the event was a DM, else group) with `scripted: false`. No speech bubble and no body action for text replies.
+- NPC replies whose `EventKind == Text`: post them into the thread they answer (DM if the event was a DM, else group) with `scripted: false`. No speech bubble and no body action for text replies. They skip the earshot check that `GameSession.OnReply` applies to spoken replies (added in PR #3): a text arrives wherever the player is standing.
 - Notification toasts for messages arriving while the app is closed.
 
 ### 5. Stage cues
