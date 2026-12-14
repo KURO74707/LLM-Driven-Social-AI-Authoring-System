@@ -90,6 +90,25 @@ namespace TeamBuilding.Social.Tests
             Assert.That(prompt, Does.Not.Contain("I cut the rope"));
             Assert.That(prompt, Does.Not.Contain("expenses. Private meeting"));
             Assert.That(prompt, Does.Contain("Riley"));
+            Assert.That(prompt, Does.Contain("NEVER say it out loud"));
+            Assert.That(prompt, Does.Contain(NpcPromptBuilder.DefaultScene));
+        }
+
+        [Test]
+        public void ActionsMustFitTheMoment()
+        {
+            var tuning = new SocialTuning();
+            var furious = new RelationshipValues(20, 20, 0, 90);
+            var calm = new RelationshipValues(50, 50, 0, 10);
+
+            Assert.That(ActionPolicy.Allowed(calm, SocialEventKind.Dialogue, false, false, tuning), Is.EqualTo(new[] { NpcAction.Idle }));
+            Assert.That(ActionPolicy.Allowed(furious, SocialEventKind.Dialogue, false, false, tuning), Does.Not.Contain(NpcAction.Attack),
+                "Anger alone doesn't justify a shove.");
+            Assert.That(ActionPolicy.Allowed(furious, SocialEventKind.Dialogue, true, false, tuning), Does.Contain(NpcAction.Attack));
+            Assert.That(ActionPolicy.Allowed(furious, SocialEventKind.Shove, false, false, tuning), Does.Contain(NpcAction.Attack));
+            Assert.That(ActionPolicy.Allowed(new RelationshipValues(20, 20, 80, 90), SocialEventKind.Shove, false, false, tuning),
+                Does.Not.Contain(NpcAction.Attack), "Too scared to fight back.");
+            Assert.That(ActionPolicy.Allowed(calm, SocialEventKind.Dialogue, false, true, tuning), Does.Contain(NpcAction.Push));
         }
     }
 }

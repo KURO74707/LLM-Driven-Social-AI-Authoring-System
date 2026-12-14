@@ -25,6 +25,10 @@ public sealed class SocialDirector : MonoBehaviour
     [SerializeField] private LLMClient llm;
     [SerializeField] private NpcDefinitionAsset[] cast = Array.Empty<NpcDefinitionAsset>();
     [SerializeField] private string playerName = "Riley";
+    [Tooltip("What is physically happening right now. NPCs only describe activities from this scene.")]
+    [TextArea(2, 4)] [SerializeField] private string scene = NpcPromptBuilder.DefaultScene;
+    [Tooltip("A physical job is in progress, so NPCs may choose push.")]
+    [SerializeField] private bool jobInProgress;
 
     [Header("Tuning")]
     [SerializeField] private SocialTuning tuning = new SocialTuning();
@@ -35,6 +39,8 @@ public sealed class SocialDirector : MonoBehaviour
     public SocialGraph Graph { get; private set; }
     public SocialTuning Tuning => tuning;
     public string PlayerName => playerName;
+    public string Scene { get => scene; set => scene = value; }
+    public bool JobInProgress { get => jobInProgress; set => jobInProgress = value; }
     public bool IsBusy { get; private set; }
     public string LastError { get; private set; }
     public DirectorResult LastResult { get; private set; }
@@ -126,7 +132,10 @@ public sealed class SocialDirector : MonoBehaviour
         var npc = Graph.GetNpc(npcId);
         string hot = result.Updates.FirstOrDefault(u => u.NpcId == npcId)?.HotButton;
         var allowed = FactGate.Evaluate(Graph, npcId, hot != null);
-        string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, null, playerName);
+        var feelings = Graph.IsActor(socialEvent.ActorId) && socialEvent.ActorId != npcId ? Graph.Get(npcId, socialEvent.ActorId) : Graph.TowardPlayer(npcId);
+        var actions = ActionPolicy.Allowed(feelings, socialEvent.Kind, hot != null, jobInProgress, tuning);
+        Willingness? willingness = jobInProgress ? JobWillingness(npcId, true, 0) : (Willingness?)null;
+        string system = NpcPromptBuilder.Build(Graph, npcId, allowed, hot, willingness, playerName, scene, actions);
         string user = Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
             recent_history = history.Skip(Math.Max(0, history.Count - historyLength)).Select(h => new
@@ -142,6 +151,12 @@ public sealed class SocialDirector : MonoBehaviour
             if (version != requestVersion) return;
             if (NPCResponse.TryParse(raw, true, out var response, out var parseError))
             {
+                if (response.action_type != null && !actions.Contains(response.action_type))
+                {
+                    Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName} chose '{response.action_type}', which doesn't fit this moment. Keeping current behavior.", this);
+                    response = NPCResponse.TryParse(Newtonsoft.Json.JsonConvert.SerializeObject(new { action_type = (string)null, response.action, response.dialogue }),
+                        true, out var coerced, out _) ? coerced : response;
+                }
                 FactGate.Commit(Graph, npcId, allowed);
                 var replyEvent = new SocialEvent(NextSequence(), SocialEventKind.Dialogue, npcId, null, response.dialogue,
                     socialEvent.WitnessIds.Where(id => id != npcId).Append(socialEvent.ActorId));
@@ -157,7 +172,18 @@ public sealed class SocialDirector : MonoBehaviour
             if (version != requestVersion) return;
             Debug.LogWarning($"[SOCIAL REPLY] {npc.DisplayName}: {error}", this);
             RequestNextReply(version, socialEvent, result, queue);
-        }, NPCResponse.ExecutionResponseFormat(), this);
+        }, ReplyFormat(actions), this);
+    }
+
+    /// <summary>The reply schema with action_type limited to what <see cref="ActionPolicy"/> allows (plus null).</summary>
+    private static Newtonsoft.Json.Linq.JObject ReplyFormat(IReadOnlyList<string> actions)
+    {
+        var format = NPCResponse.ExecutionResponseFormat();
+        var options = new Newtonsoft.Json.Linq.JArray();
+        foreach (var action in actions) options.Add(action);
+        options.Add(Newtonsoft.Json.Linq.JValue.CreateNull());
+        format["json_schema"]["schema"]["properties"]["action_type"]["enum"] = options;
+        return format;
     }
 
     /// <summary>Campfire: fear turns into anger and higher-status opinions spread.</summary>
