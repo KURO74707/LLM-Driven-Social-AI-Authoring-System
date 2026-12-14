@@ -1,0 +1,113 @@
+using System.Linq;
+using TeamBuilding.Social;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public sealed class PlayerController : MonoBehaviour
+{
+    public GameSession game;
+    public CharacterController motor;
+    public InputActionAsset controls;
+    public bool Pushing { get; private set; }
+    private InputActionMap map;
+    private Vector3 stumble;
+    private float remaining, velocity, pitch = 18;
+    private IslandTuning Rules => game.Rules;
+
+    private void OnEnable()
+    {
+        map = controls.FindActionMap("Island", true);
+        map.Enable();
+    }
+
+    private void OnDisable()
+    {
+        map.Disable();
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    public void ApplyShove(Vector3 impulse)
+    {
+        remaining = Rules.StumbleSeconds;
+        stumble = impulse.normalized * (Rules.ShoveDistance / remaining);
+        Pushing = false;
+    }
+
+    public void Carry(Vector3 grip)
+    {
+        // Stay aligned on the incline even when each frame's progress is below
+        // the CharacterController's minimum movement distance.
+        var offset = Vector3.ProjectOnPlane(grip - transform.position, Vector3.up);
+        motor.Move(offset);
+    }
+
+    private void Update()
+    {
+        Pushing = false;
+        if (map["Debug"].WasPressedThisFrame()) game.debugPanel.Toggle();
+        if (!game.Running) return;
+        if (map["App"].WasPressedThisFrame()) game.app.Toggle();
+        game.app.Prompt("");
+        if (remaining > 0)
+        {
+            motor.Move(stumble * Mathf.Min(Time.deltaTime, remaining));
+            remaining -= Time.deltaTime;
+            return;
+        }
+        if (game.app.IsOpen) return;
+
+        var look = map["Look"].ReadValue<Vector2>() * Rules.LookSensitivity;
+        transform.Rotate(0, look.x, 0);
+        pitch = Mathf.Clamp(pitch - look.y, -10, 68);
+        var move = map["Move"].ReadValue<Vector2>();
+        velocity = motor.isGrounded ? -1 : velocity - Rules.Gravity * Time.deltaTime;
+        motor.Move((transform.TransformDirection(move.x, 0, move.y) * Rules.WalkSpeed + Vector3.up * velocity) * Time.deltaTime);
+
+        var npc = game.bodies.Where(n => Vector3.Distance(n.transform.position, transform.position) <= Rules.ShoveReach &&
+            Vector3.Dot(transform.forward, n.transform.position - transform.position) > 0 &&
+            game.senses.Clear(transform, n.transform)).OrderBy(n => PerceptionService.Distance(transform, n.transform)).FirstOrDefault();
+        if (npc && map["Shove"].WasPressedThisFrame())
+        {
+            game.events.Post(SocialEventKind.Shove, GameSession.Player, npc.Id);
+            npc.Knock(transform);
+        }
+        bool use = map["Interact"].WasPressedThisFrame();
+        var clue = game.pickups.FirstOrDefault(p => p.gameObject.activeSelf &&
+            Vector3.Distance(p.transform.position, transform.position) <= Rules.PickupRange);
+        if (clue)
+        {
+            game.app.Prompt("E: pick up  /  " + clue.clue.displayName);
+            if (use) clue.Collect(game.inventory);
+        }
+        else if (game.job.PlayerPoint())
+        {
+            Pushing = map["Push"].IsPressed();
+            game.app.Prompt(Pushing ? "Pushing  /  Release E to stop" : "Hold E to push");
+            if (Pushing) game.job.Begin();
+        }
+        else if (npc)
+        {
+            bool following = npc.Behavior == NpcBehavior.Follow;
+            bool invite = !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
+            game.app.Prompt(npc.definition.displayName + "   F  Shove" + (invite ? following ? "   E  Wait here" : "   E  Walk with me" : ""));
+            if (invite && use)
+            {
+                foreach (var other in game.bodies)
+                    if (other != npc && other.Behavior == NpcBehavior.Follow) other.Stop();
+                npc.Follow();
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        var cam = game.view.transform;
+        var pivot = transform.position + Vector3.up * 1.65f;
+        cam.rotation = transform.rotation * Quaternion.Euler(pitch, 0, 0);
+        var back = -cam.forward;
+        float length = Physics.SphereCast(pivot, .2f, back, out var hit, 5, LayerMask.GetMask("Occluder"))
+            ? hit.distance : 5;
+        cam.position = pivot + back * length;
+    }
+}

@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097f4d2c725b9b347801001f7053e4cf, type: 3}
+  m_Name: Jordan
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDefinitionAsset
+  id: jordan
+  displayName: Jordan
+  role: the CEO's nephew
+  persona: Entitled, oblivious, always on his phone, terrified of his uncle finding out anything.
+  agenda: Not be blamed. Tell his uncle his version first.
+  pride: 4
+  courage: 2
+  agreeableness: 3
+  ambition: 2
+  status: 5
+  startTrust: 50
+  startRespect: 50
+  startFear: 0
+  startAnger: 10
+  hotButtons:
+  - id: useless
+    description: being called useless or lazy
+  - id: his_phone
+    description: anyone mentioning or touching his phone
+  - id: nepotism
+    description: any hint he only has the job because of his uncle
+  facts:
+  - id: j1_held_rope
+    text: I was holding the rope perfectly. Textbook belay.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: j2_on_phone
+    text: Okay, I might have checked my phone. For one second.
+    routes:
+    - minTrust: -1
+      minRespect: 60
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+    - minTrust: -1
+      minRespect: -1
+      minFear: 60
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: j3_rope_felt_wrong
+    text: The rope felt wrong before it snapped. Like it was already torn.
+    routes:
+    - minTrust: 60
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts:
+      - j2_on_phone
+      requiresHotButton: 0
+  fearLie: 
+  fearMakesLie: 0

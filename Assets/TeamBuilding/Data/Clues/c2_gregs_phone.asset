@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b251bcb3a2b8c7744bead3e7bb74907a, type: 3}
+  m_Name: c2_gregs_phone
+  m_EditorClassIdentifier: Assembly-CSharp::ClueDefinitionAsset
+  id: c2_gregs_phone
+  displayName: Greg's phone
+  description: 'Greg''s calendar: "Day 2: layoffs talk - Morgan, Sam, Alex, [Player]" and "Expense audit - Alex, private".'
+  revealsPlayerSecret: 1
