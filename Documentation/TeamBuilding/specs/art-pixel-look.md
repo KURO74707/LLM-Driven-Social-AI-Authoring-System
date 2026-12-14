@@ -1,7 +1,7 @@
 # Art: low-res pixel look in a muted olive palette
 
 **Owner:** Codex (implementation) · **Spec and review:** Claude · **Playtest:** Emily
-**Branch:** `codex/art-pixel-look` from `main` (after PR #3 camera is merged)
+**Branch:** `codex/art-pixel-look` from `claude/project-thread-kwdbm6` after PR #3 (camera) is merged; PR into that branch
 **Target:** 2026-12-22
 **Status:** final
 
