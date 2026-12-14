@@ -1,0 +1,14 @@
+# Team Building documentation
+
+- **Design doc:** [Team Building: design doc](https://claude.ai/artifact/UdKFpDaaoE6ccHP1YnWqLb) (cast, mystery, clues, values, days, endings).
+- **Repo rules:** `/AGENTS.md`.
+- **System overview:** `Assets/TeamBuilding/README.md`.
+
+## Phases
+
+| Phase | Spec | Status |
+| --- | --- | --- |
+| 1. Social systems (values, rules, fact gates, Director, sandbox) | (done in PR #1, see `Assets/TeamBuilding/README.md`) | In review |
+| 2. Day 1 playable slice | [specs/phase-2-day1-slice.md](specs/phase-2-day1-slice.md) | Ready for Codex |
+| 3. Days 2-3, campfire, gossip, boat vote, endings | not written yet | |
+| 4. Tuning, playtests, portfolio material | not written yet | |

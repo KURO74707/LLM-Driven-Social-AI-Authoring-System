@@ -10,6 +10,16 @@ namespace TeamBuilding.Social
         public const string Multitool = "c3_multitool";
         public const string IncidentReport = "c4_incident_report";
         public const string SamsPhoto = "c5_sams_photo";
+
+        /// <summary>The five clues with what the player can see. Descriptions never state the solution.</summary>
+        public static IReadOnlyList<ClueInfo> All() => new[]
+        {
+            new ClueInfo(CutRope, "Safety rope", "The trust-fall safety rope. Half of it is cut clean, the rest is torn."),
+            new ClueInfo(GregsPhone, "Greg's phone", "Greg's calendar: \"Day 2: layoffs talk - Morgan, Sam, Alex, [Player]\" and \"Expense audit - Alex, private\".", revealsPlayerSecret: true),
+            new ClueInfo(Multitool, "Multitool", "A multitool with frayed rope fibers in the blade, found inside a hidden snack stash."),
+            new ClueInfo(IncidentReport, "Draft incident report", "Priya's HR form, written 20 minutes after the fall: \"equipment failure\". A margin note: \"spoke w/ M. beforehand\"."),
+            new ClueInfo(SamsPhoto, "Sam's photo", "Sam's team-culture photo at the moment of the fall: Morgan reaching out, the rope already snapped, Alex near the anchor tree.")
+        };
     }
 
     /// <summary>

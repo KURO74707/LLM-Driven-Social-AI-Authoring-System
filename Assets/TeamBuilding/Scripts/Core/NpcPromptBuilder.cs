@@ -10,19 +10,25 @@ namespace TeamBuilding.Social
     /// </summary>
     public static class NpcPromptBuilder
     {
+        public const string DefaultScene = "Day 1, morning. Everyone is standing around the camp on the beach, still in shock. Nobody has started any work yet.";
+
         public static string Build(SocialGraph graph, string npcId, IReadOnlyList<FactReveal> allowed, string hotButtonHit,
-            Willingness? jobWillingness, string playerName)
+            Willingness? jobWillingness, string playerName, string scene = null, IReadOnlyList<string> allowedActions = null)
         {
             var npc = graph.GetNpc(npcId);
             var v = graph.TowardPlayer(npcId);
             string lead = string.IsNullOrWhiteSpace(playerName) ? "the acting team lead" : playerName + ", the acting team lead";
             var sb = new StringBuilder();
             sb.AppendLine($"You are {npc.DisplayName}, {npc.Role}. You are stranded on an island with your coworkers after your manager Greg died during a trust fall. The player is {lead}.");
+            sb.AppendLine("SCENE RIGHT NOW: " + (string.IsNullOrWhiteSpace(scene) ? DefaultScene : scene));
             sb.AppendLine("PERSONALITY: " + npc.Persona);
-            sb.AppendLine("PRIVATE AGENDA (never state it outright): " + npc.Agenda);
+            sb.AppendLine("PRIVATE AGENDA (subtext only): " + npc.Agenda);
+            sb.AppendLine("The agenda shapes what you push for, dodge and hint at. You NEVER say it out loud, never announce schemes or plans against anyone, and never admit hostile motives, least of all to the team lead, who is technically your boss. Real coworkers hide their agendas behind normal small talk, deflection and passive-aggression.");
             sb.AppendLine("HOW YOU FEEL ABOUT THE PLAYER (never say numbers): " + Describe(v));
             foreach (var other in graph.Npcs.Where(n => n.Id != npcId))
                 sb.AppendLine($"HOW YOU FEEL ABOUT {other.DisplayName.ToUpperInvariant()}: " + Describe(graph.Get(npcId, other.Id)));
+            if (graph.KnowsPlayerSecret(npcId))
+                sb.AppendLine("YOU KNOW: the team lead was on Greg's layoff list too, so they had a motive. Use it if it suits you.");
             if (!string.IsNullOrEmpty(hotButtonHit))
             {
                 var button = npc.HotButtons.FirstOrDefault(b => b.Id == hotButtonHit);
@@ -43,6 +49,9 @@ namespace TeamBuilding.Social
                     }
                 }
 
+            sb.AppendLine();
+            sb.AppendLine("Only describe what you are doing in the scene above. Do not invent tasks, data, plans or activities that are not in the scene.");
+
             if (jobWillingness.HasValue)
             {
                 sb.AppendLine();
@@ -57,7 +66,10 @@ namespace TeamBuilding.Social
             sb.AppendLine();
             sb.AppendLine("TONE: dark office comedy. People act like it's a normal workday although it isn't. Be specific and in character.");
             sb.AppendLine("Reply with ONE short sentence, at most 20 words. Only speak for yourself. Never describe other people's actions as completed.");
-            sb.Append("Return ONLY JSON with action_type (push, avoid, attack, idle or null), action (3-8 words) and dialogue.");
+            var actions = (allowedActions ?? new[] { NpcAction.Idle }).ToList();
+            sb.AppendLine("PHYSICAL ACTION: choose action_type from " + string.Join(", ", actions) + ", or JSON null to keep doing what you're doing. Talking is not an action: for an ordinary reply, choose null."
+                + (actions.Contains(NpcAction.Attack) ? " attack means shoving them; only do it if you are truly furious and say so." : ""));
+            sb.Append("Return ONLY JSON with action_type, action (3-8 words describing your body language or movement) and dialogue.");
             return sb.ToString();
         }
 

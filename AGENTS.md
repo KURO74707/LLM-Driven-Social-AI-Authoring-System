@@ -1,0 +1,66 @@
+# AGENTS.md
+
+Shared rules for every coding agent on this repo (Codex, Claude) and for humans. Read this before changing anything.
+
+## The project
+
+**Team Building** is a dark-humor social detective game. The player is the acting team lead of 5 coworkers stranded on an island after their manager died in a trust fall. NPCs are driven by an LLM, but the truth of the mystery is authored in code and data, so it is always solvable.
+
+- Design doc (source of truth for game design): "Team Building: design doc" Claude Doc, linked from `Documentation/TeamBuilding/README.md`.
+- Phase specs (source of truth for implementation): `Documentation/TeamBuilding/specs/`.
+- System overview: `Assets/TeamBuilding/README.md`.
+
+## Roles
+
+| Who | Does |
+| --- | --- |
+| Emily | Owns the game. Playtests every phase, approves merges. |
+| Claude | Writes phase specs, structure and acceptance tests; reviews every PR against the spec and design doc. |
+| Codex | Implements specs on its own branch on Emily's machine (it can run Unity), fixes bugs, opens PRs. |
+
+If a spec is ambiguous or wrong, don't guess silently: implement the most reasonable reading, and list the question under **Spec questions** in the PR description.
+
+## Environment
+
+- **Unity 6000.6.4f1.** Don't upgrade packages or the editor in a feature PR.
+- **Input System only** (`activeInputHandler: 1`). Use `UnityEngine.InputSystem` (`Keyboard.current`, `Mouse.current`, or Input Actions). `UnityEngine.Input.*` throws at runtime.
+- **LLM:** local LM Studio, model `zai-org/glm-4.6v-flash`, via `LLMClient` (`Assets/Scenes/Cai_W08/Scripts/LLMClient.cs`). It is small and slow, so:
+  - Every request uses a strict JSON schema (`response_format`). Never parse free text.
+  - Keep prompts short and concrete. No chain-of-thought requests.
+  - At most 1 Director call + 2 NPC reply calls per player event.
+  - Code decides consequences (values, facts, allowed actions); the LLM only scores and phrases. Never let the LLM decide the truth, invent clues, or choose an action code didn't allow.
+  - `LLMClient` handles one request at a time; chain requests in callbacks.
+- **Newtonsoft.Json** is available (`com.unity.nuget.newtonsoft-json`).
+
+## Code layout
+
+All new game code lives under `Assets/TeamBuilding/`. Leave `Assets/Scenes/Cai_W08`, `Hu_W08`, `Both`, `FurtherDevelopment` working; copy or adapt from them, don't break them.
+
+| Folder | Assembly | Rules |
+| --- | --- | --- |
+| `Scripts/Core` | `TeamBuilding.Core` (`noEngineReferences: true`) | Pure C# game logic and rules. No `UnityEngine`. Everything here must be unit-testable. Namespace `TeamBuilding.Social` (or a sub-namespace). |
+| `Scripts/Runtime` | Assembly-CSharp (no asmdef) | MonoBehaviours, ScriptableObjects, UI. Thin: read input, call Core, move things. Can use `LLMClient`, `NPCResponse`. |
+| `Scripts/Editor` | Assembly-CSharp-Editor | Menus, inspectors, generators. |
+| `Tests/EditMode` | `TeamBuilding.Core.Tests` | NUnit tests for Core. Required for every Core change. |
+| `Tests/PlayMode` | `TeamBuilding.PlayMode.Tests` (create when first needed) | Scene-level tests where practical. |
+| `Cast/`, `Data/` | assets | ScriptableObject data (NPCs, clues, jobs). |
+| `Scenes/` | assets | Game scenes. |
+
+Conventions:
+- Put tunable numbers in `SocialTuning` (or a sibling tuning class in Core), not as magic numbers in MonoBehaviours. Designers tune in the Inspector.
+- Authored content (NPCs, facts, clues, jobs, endings) is data in ScriptableObjects, not hard-coded in MonoBehaviours.
+- IDs are lowercase snake_case strings (`morgan`, `c2_gregs_phone`, `m2_priya_pulled_aside`). The player id is `player`.
+- Log with a bracketed tag: `[SOCIAL DIRECTOR]`, `[JOB]`, `[EVIDENCE]`.
+- No new third-party packages without asking Emily.
+
+## Git
+
+- Never commit to `main` directly. One branch per phase or fix: `codex/<phase>-<topic>` for Codex, `claude/<topic>` for Claude.
+- Open a PR into `main`. The PR description must have: **Summary**, **How to test** (steps in the Editor), **Acceptance checklist** (copied from the spec, each ticked or explained), **Spec questions**, and **Screenshots/GIF** for anything visual.
+- **Commit `.meta` files** for every new asset, script and folder. Commit scenes you create. Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`.
+- Keep PRs to one phase. Small follow-up fixes go on the same branch while the PR is open.
+- Before opening a PR: project compiles with zero errors, all EditMode tests pass in the Test Runner, and the phase's manual acceptance steps were run once.
+
+## Review
+
+Claude reviews every PR against the phase spec, the design doc and this file, and comments on GitHub. Expect checks for: spec coverage, Core/Runtime separation, tests for new rules, prompt and schema size, the LLM never deciding facts or actions, Input System usage, and `.meta` files. Address comments on the same branch.

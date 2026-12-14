@@ -15,9 +15,9 @@ namespace TeamBuilding.Social.Tests
 
         private const string ValidResponse = @"{
             ""updates"": [
-              {""npc_id"":""morgan"",""toward_actor"":{""trust"":-2,""respect"":-1,""fear"":0,""anger"":8},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""hot_button"":""should_have_caught"",""reason"":""Public jab at his failure.""},
-              {""npc_id"":""sam"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":2,""anger"":0},""toward_target"":{""trust"":-3,""respect"":0,""fear"":0,""anger"":0},""hot_button"":""none"",""reason"":""Sam already suspects Morgan.""},
-              {""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":1,""fear"":0,""anger"":0},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""hot_button"":""none"",""reason"":""Amused.""}
+              {""npc_id"":""morgan"",""toward_actor"":{""trust"":-2,""respect"":-1,""fear"":0,""anger"":8},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Say that again, I dare you."",""hot_button"":""should_have_caught"",""hot_button_quote"":""you were closest during the trust fall""},
+              {""npc_id"":""sam"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":2,""anger"":0},""toward_target"":{""trust"":-3,""respect"":0,""fear"":0,""anger"":0},""thought"":""See? Even the boss thinks so."",""hot_button"":""none"",""hot_button_quote"":""""},
+              {""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":1,""fear"":0,""anger"":0},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Popcorn time."",""hot_button"":""none"",""hot_button_quote"":""""}
             ],
             ""responders"": [""sam"", ""alex""]
         }";
@@ -57,8 +57,10 @@ namespace TeamBuilding.Social.Tests
         public void RejectsMissingWitnessesAndForeignHotButtons()
         {
             var graph = NewGraph();
-            string missing = ValidResponse.Replace(@"{""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":1,""fear"":0,""anger"":0},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""hot_button"":""none"",""reason"":""Amused.""}", "")
-                .Replace(@"""Sam already suspects Morgan.""},", @"""Sam already suspects Morgan.""}");
+            string missing = ValidResponse.Replace(@"{""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":1,""fear"":0,""anger"":0},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Popcorn time."",""hot_button"":""none"",""hot_button_quote"":""""}", "")
+                .Replace(@"""hot_button_quote"":""""},
+              ]", @"""hot_button_quote"":""""}
+              ]");
             Assert.That(DirectorProtocol.TryParse(missing, graph, Taunt(), Tuning, out _, out _), Is.False);
 
             string foreign = ValidResponse.Replace(@"""hot_button"":""should_have_caught""", @"""hot_button"":""counting_snacks""");
@@ -66,6 +68,34 @@ namespace TeamBuilding.Social.Tests
             Assert.That(error, Does.Contain("counting_snacks"));
 
             Assert.That(DirectorProtocol.TryParse("not json", graph, Taunt(), Tuning, out _, out _), Is.False);
+        }
+
+        [Test]
+        public void NeutralQuestionsCannotTriggerHotButtons()
+        {
+            var graph = NewGraph();
+            var question = new SocialEvent(2, SocialEventKind.Dialogue, "player", null, "what are you doing", new[] { "morgan", "sam" });
+            string json = @"{""updates"":[
+              {""npc_id"":""morgan"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":0,""anger"":1},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Checking up on me?"",""hot_button"":""corrected_publicly"",""hot_button_quote"":""what are you doing""},
+              {""npc_id"":""sam"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":1,""anger"":4},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Am I in trouble?"",""hot_button"":""ignored"",""hot_button_quote"":""you ignored me""}],
+              ""responders"":[""morgan""]}";
+            Assert.That(DirectorProtocol.TryParse(json, graph, question, Tuning, out var result, out var error), Is.True, error);
+            var morgan = result.Updates.Single(u => u.NpcId == "morgan");
+            var sam = result.Updates.Single(u => u.NpcId == "sam");
+            Assert.That(morgan.HotButton, Is.Null, "Too little anger for a hot button.");
+            Assert.That(morgan.RejectedHotButton, Is.EqualTo("corrected_publicly"));
+            Assert.That(sam.HotButton, Is.Null, "The quote isn't in the event.");
+            Assert.That(sam.Reason, Is.EqualTo("Am I in trouble?"));
+        }
+
+        [Test]
+        public void VerifiedQuotesIgnoreCaseAndPunctuation()
+        {
+            var e = Taunt();
+            Assert.That(DirectorProtocol.IsVerifiedHotButton(e, "You were CLOSEST during the trust fall!", new SocialDelta(0, 0, 0, 5), Tuning), Is.True);
+            Assert.That(DirectorProtocol.IsVerifiedHotButton(e, "closest during the trust", new SocialDelta(0, 0, 0, 5), Tuning), Is.True);
+            Assert.That(DirectorProtocol.IsVerifiedHotButton(e, "lose", new SocialDelta(0, 0, 0, 5), Tuning), Is.False, "Partial words don't count.");
+            Assert.That(DirectorProtocol.IsVerifiedHotButton(e, "", new SocialDelta(0, 0, 0, 5), Tuning), Is.False);
         }
 
         [Test]
@@ -98,7 +128,7 @@ namespace TeamBuilding.Social.Tests
         {
             var graph = NewGraph();
             var show = new SocialEvent(3, SocialEventKind.ShowEvidence, "player", "alex", "Recognize this?", new[] { "alex" }, Evidence.GregsPhone);
-            string json = @"{""updates"":[{""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":3,""anger"":2},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""hot_button"":""expenses"",""reason"":""Caught off guard.""}],""responders"":[]}";
+            string json = @"{""updates"":[{""npc_id"":""alex"",""toward_actor"":{""trust"":0,""respect"":0,""fear"":3,""anger"":2},""toward_target"":{""trust"":0,""respect"":0,""fear"":0,""anger"":0},""thought"":""Where did they find that?"",""hot_button"":""none"",""hot_button_quote"":""""}],""responders"":[]}";
             Assert.That(DirectorProtocol.TryParse(json, graph, show, Tuning, out var result, out var error), Is.True, error);
             DirectorProtocol.Apply(graph, show, result, Tuning);
             Assert.That(graph.ShownEvidence("alex"), Does.Contain(Evidence.GregsPhone));

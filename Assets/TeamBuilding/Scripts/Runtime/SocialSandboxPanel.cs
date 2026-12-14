@@ -63,7 +63,9 @@ public sealed class SocialSandboxPanel : MonoBehaviour
     {
         foreach (var change in changes) flash[(change.ObserverId, change.SubjectId)] = Time.unscaledTime;
         foreach (var update in result.Updates)
-            if (!string.IsNullOrEmpty(update.Reason)) Log($"<i>{Name(update.NpcId)}: {update.Reason}</i>" + (update.HotButton != null ? $" <color=#ff8a65>[hot: {update.HotButton}]</color>" : ""));
+            if (!string.IsNullOrEmpty(update.Reason)) Log($"<i>{Name(update.NpcId)} thinks: \"{update.Reason}\"</i>"
+                + (update.HotButton != null ? $" <color=#ff8a65>[hot: {update.HotButton}]</color>" : "")
+                + (update.RejectedHotButton != null ? $" <color=#9e9e9e>[hot rejected: {update.RejectedHotButton}]</color>" : ""));
     }
 
     private void OnReplied(NpcReply reply)
@@ -148,6 +150,9 @@ public sealed class SocialSandboxPanel : MonoBehaviour
         GUI.enabled = true;
         GUILayout.EndHorizontal();
 
+        GUILayout.BeginHorizontal();
+        director.JobInProgress = GUILayout.Toggle(director.JobInProgress, "Job in progress (NPCs may push)");
+        GUILayout.EndHorizontal();
         GUILayout.Label("<b>Act</b> (on the selected person)", rich);
         GUILayout.BeginHorizontal();
         GUI.enabled = !director.IsBusy;

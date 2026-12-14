@@ -16,6 +16,8 @@ namespace TeamBuilding.Social
         private readonly Dictionary<string, HashSet<string>> revealedFacts = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         private readonly Dictionary<string, HashSet<string>> shownEvidence = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
+        private readonly HashSet<string> knowsPlayerSecret = new HashSet<string>(StringComparer.Ordinal);
+
         public string PlayerId { get; }
         public IReadOnlyCollection<NpcDefinition> Npcs => npcs.Values;
         public event Action<string, string, RelationshipValues, RelationshipValues> Changed;
@@ -79,6 +81,15 @@ namespace TeamBuilding.Social
         public IReadOnlyCollection<string> ShownEvidence(string npcId) => Known(shownEvidence, npcId);
         public bool MarkRevealed(string npcId, string factId) => Known(revealedFacts, npcId).Add(factId);
         public bool MarkEvidenceShown(string npcId, string evidenceId) => Known(shownEvidence, npcId).Add(evidenceId);
+
+        /// <summary>The NPC has seen proof that the player was on the layoff list too (a motive of their own).</summary>
+        public bool KnowsPlayerSecret(string npcId) => knowsPlayerSecret.Contains(npcId);
+
+        public bool MarkKnowsPlayerSecret(string npcId)
+        {
+            if (!IsNpc(npcId)) throw new KeyNotFoundException($"Unknown NPC '{npcId}'.");
+            return knowsPlayerSecret.Add(npcId);
+        }
 
         private HashSet<string> Known(Dictionary<string, HashSet<string>> table, string npcId) =>
             table.TryGetValue(npcId ?? string.Empty, out var set) ? set : throw new KeyNotFoundException($"Unknown NPC '{npcId}'.");

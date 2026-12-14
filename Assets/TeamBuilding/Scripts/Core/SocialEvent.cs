@@ -30,12 +30,16 @@ namespace TeamBuilding.Social
         /// <summary>Spoken words, or a short description of a physical act.</summary>
         public string Content { get; }
         public string EvidenceId { get; }
+        /// <summary>The clue shown, when the event is ShowEvidence and the caller knows it. Its public description goes to the Director.</summary>
+        public ClueInfo Clue { get; }
         /// <summary>NPCs who heard or saw it. The actor is never included.</summary>
         public IReadOnlyList<string> WitnessIds { get; }
 
         public SocialEvent(int sequence, SocialEventKind kind, string actorId, string targetId, string content,
-            IEnumerable<string> witnessIds, string evidenceId = null)
+            IEnumerable<string> witnessIds, string evidenceId = null, ClueInfo clue = null)
         {
+            if (clue != null) evidenceId = clue.Id;
+            Clue = clue;
             if (string.IsNullOrWhiteSpace(actorId)) throw new ArgumentException("An event needs an actor.", nameof(actorId));
             Sequence = sequence;
             Kind = kind;
@@ -62,7 +66,9 @@ namespace TeamBuilding.Social
                 case SocialEventKind.Give: return "[gives " + (TargetId ?? "someone") + " " + (string.IsNullOrWhiteSpace(Content) ? "something" : Content) + "]";
                 case SocialEventKind.Shove: return "[shoves " + (TargetId ?? "someone") + "]";
                 case SocialEventKind.StepBetween: return "[steps between two people about to fight]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
-                case SocialEventKind.ShowEvidence: return "[shows " + (TargetId ?? "the group") + " evidence: " + EvidenceId + "]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
+                case SocialEventKind.ShowEvidence:
+                    string shown = Clue == null ? EvidenceId : Clue.DisplayName + " (" + Clue.Description + ")";
+                    return "[shows " + (TargetId ?? "the group") + " evidence: " + shown + "]" + (string.IsNullOrWhiteSpace(Content) ? "" : " " + Content);
                 case SocialEventKind.LogConcern: return "[logs an HR concern about " + (TargetId ?? "someone") + "]";
                 default: return Content;
             }

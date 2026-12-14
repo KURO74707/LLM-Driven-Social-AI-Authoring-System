@@ -10,6 +10,7 @@ namespace TeamBuilding.Social
         public int DirectorDeltaRange = 10;        // Director returns base integers in -range..range
         public float DeltaMultiplier = 2.5f;       // Unity scales base deltas by this
         public float MaxChangePerEvent = 30f;      // after scaling and traits
+        public int HotButtonMinAngerDelta = 3;     // a hot button only counts if the Director's base anger delta is at least this
 
         // Traits
         public float CourageFearReductionPerPoint = 0.2f;   // courage 1 keeps 100% of fear gains, 5 keeps 20%
@@ -37,6 +38,29 @@ namespace TeamBuilding.Social
         // Working while the player is away
         public float UnsupervisedMinRespect = 50f;
         public float UnsupervisedMinTrust = 60f;
+
+        // Physical reactions to an event
+        public float AttackMinAnger = 80f;          // shoving back needs this much anger AND a shove or verified hot button
+        public float AttackMaxFear = 60f;           // too scared to fight back above this
+        public float AvoidMinFear = 50f;
+        public float AvoidMinAnger = 70f;
+
+        // Perception (metres)
+        public float HearingRadius = 8f;            // normal speaking voice
+        public float SightRadius = 20f;             // physical acts need line of sight too
+
+        // Autonomous NPC behavior
+        public float FearKeepAwayThreshold = 60f;   // fear tell: stays at least KeepAwayDistance from the player
+        public float KeepAwayDistance = 3f;
+
+        // Jobs
+        public float JobReportIntervalSeconds = 45f;   // how often the player's share of the work becomes a social event
+        public float WorkAlongsideMinShare = 0.5f;     // share of the interval the player must have pushed to count as working alongside
+        public float ReluctantWorkRate = 0.5f;         // reluctant NPCs push at half strength
+
+        // Day 1
+        public int DayOneLineBudget = 8;
+        public float DayOneTideSeconds = 360f;
 
         // Player input
         public int MaxWordsPerLine = 15;
