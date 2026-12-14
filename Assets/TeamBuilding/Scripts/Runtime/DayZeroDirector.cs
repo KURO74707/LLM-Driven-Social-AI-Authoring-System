@@ -110,7 +110,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         if (body != helper) return 0;
         if (Step == PlayerAction.NoticedSlacker)
         {
-            if (!game.senses.Watched(body.transform))
+            if (!game.senses.Watched(body))
             {
                 slacking = true;
                 return 0;
@@ -225,7 +225,7 @@ public sealed class DayZeroDirector : MonoBehaviour
         bool seen = false;
         for (float t = 0; t < tuning.CrouchSeconds; t += Time.deltaTime)
         {
-            if (!seen && game.senses.Watched(figure.transform))
+            if (!seen && game.senses.Watched(figure.transform, figure.transform.position + Vector3.up, out _))
             {
                 seen = true;
                 game.app.Narrate(text);

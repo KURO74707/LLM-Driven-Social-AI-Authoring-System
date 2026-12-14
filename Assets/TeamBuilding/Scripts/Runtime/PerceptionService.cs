@@ -20,11 +20,38 @@ public sealed class PerceptionService : MonoBehaviour
 
     public bool Heard(Transform npc) => Perception.CanHear(Distance(game.player.transform, npc), game.director.Tuning);
 
-    public bool Watched(Transform npc)
+    public bool Watched(NpcBody npc) => Watched(npc, out _);
+
+    private bool Watched(NpcBody npc, out Vector3 viewport) =>
+        Watched(npc.transform, npc.Head.position, out viewport);
+
+    public bool Watched(Transform subject, Vector3 head, out Vector3 viewport)
     {
-        var p = game.view.WorldToViewportPoint(npc.position + Vector3.up);
-        return Perception.PlayerWatches(p.x, p.y, p.z, Distance(game.player.transform, npc),
-            Clear(game.player.transform, npc), game.director.Tuning);
+        var view = game.view;
+        var player = game.player.transform;
+        viewport = view.WorldToViewportPoint(head);
+        // The shoulder camera can see a strip of ground behind the avatar.
+        if (Vector3.Dot(player.forward, subject.position - player.position) < 0) return false;
+        bool clear = !Physics.Linecast(view.transform.position, head, mask, QueryTriggerInteraction.Ignore);
+        return Perception.PlayerWatches(viewport.x, viewport.y, viewport.z,
+            Distance(player, subject), clear, game.director.Tuning);
+    }
+
+    public NpcBody InteractionTarget()
+    {
+        var player = game.player.transform;
+        NpcBody target = null;
+        float best = float.PositiveInfinity;
+        foreach (var npc in game.bodies)
+        {
+            if (Vector3.Distance(player.position, npc.transform.position) > game.Rules.ShoveReach ||
+                !Watched(npc, out var viewport) || !Clear(player, npc.transform)) continue;
+            float score = Perception.AimDistanceSquared(viewport.x, viewport.y, game.view.aspect);
+            if (score >= best) continue;
+            best = score;
+            target = npc;
+        }
+        return target;
     }
 
     public IReadOnlyList<string> WitnessesOf(SocialEventKind kind, Transform actor, string actorId)

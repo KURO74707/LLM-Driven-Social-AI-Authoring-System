@@ -8,7 +8,11 @@ namespace TeamBuilding.Social
     public sealed class IslandTuning
     {
         public float WalkSpeed = 5, LookSensitivity = .14f, Gravity = 20;
-        public float ShoulderOffset = .65f, CameraDistance = 2.6f;
+        public float CameraHeight = 1.6f, ShoulderOffset = .5f, CameraDistance = 2.2f;
+        public float CameraRadius = .2f, CameraFov = 58, InitialPitch = 10;
+        public const float MaxCameraDistance = 2.5f;
+        public const float MinPitch = -25, MaxPitch = 40;
+        public const float MinFov = 55, MaxFov = 60;
         public float ShoveReach = 1.5f, ShoveDistance = 1.5f, StumbleSeconds = .3f;
         public float FaceRange = 4, AvoidDistance = 6, SpeechSeconds = 4;
         public float PickupRange = 2, JobStartRange = 5, PushTolerance = .85f, KeepAwayFromCrate = 3;

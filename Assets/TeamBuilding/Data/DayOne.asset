@@ -16,6 +16,12 @@ MonoBehaviour:
     WalkSpeed: 5
     LookSensitivity: 0.14
     Gravity: 20
+    CameraHeight: 1.6
+    ShoulderOffset: 0.5
+    CameraDistance: 2.2
+    CameraRadius: 0.2
+    CameraFov: 58
+    InitialPitch: 10
     ShoveReach: 1.5
     ShoveDistance: 1.5
     StumbleSeconds: 0.3

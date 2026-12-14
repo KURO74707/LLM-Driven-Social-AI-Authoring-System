@@ -195,7 +195,7 @@ public sealed partial class CompanyApp : MonoBehaviour
     {
         var actor = game.player.transform;
         return game.senses.WitnessesOf(SocialEventKind.Dialogue, actor, GameSession.Player)
-            .Where(id => page != 1 || game.senses.Watched(game.Actor(id))).ToList();
+            .Where(id => page != 1 || game.senses.Watched(game.Body(id))).ToList();
     }
 
     private void Cycle()
@@ -312,7 +312,7 @@ public sealed partial class CompanyApp : MonoBehaviour
         var job = game.job;
         int time = Mathf.CeilToInt(game.Left);
         timer.text = $"HIGH TIDE   {time/60:00}:{time%60:00}      CRATE   {job.State.Progress:P0}\n" +
-            (job.Active ? $"Effort   {job.Effort:0.#} / {job.State.RequiredBodies}     •     Haul to camp" : "Find the crate on the south shore");
+            (job.Active ? $"Haul to camp   •   {job.State.RequiredBodies} pushers needed" : "Find the crate on the south shore");
         progress.sizeDelta = new Vector2(368 * job.State.Progress, 8);
     }
 
