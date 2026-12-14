@@ -100,7 +100,7 @@ namespace TeamBuilding.Social
         {
             var thread = Get(threadId);
             string target = thread.IsGroup ? addressedId : thread.MemberIds.First(id => id != senderId);
-            return new SocialEvent(sequence, SocialEventKind.Text, senderId, target, text, thread.Readers(senderId));
+            return new SocialEvent(sequence, SocialEventKind.Text, senderId, target, text, thread.Readers(senderId), threadId: threadId);
         }
     }
 }

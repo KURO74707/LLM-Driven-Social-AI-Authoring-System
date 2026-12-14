@@ -17,6 +17,7 @@ public sealed class NpcBody : MonoBehaviour
     public float WorkRate { get; private set; }
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
+    private Transform mark, facing;
     private TextMesh labelShadow, bubbleShadow;
     private Vector3 labelAnchor, bubbleAnchor;
 
@@ -45,13 +46,41 @@ public sealed class NpcBody : MonoBehaviour
     private RelationshipValues Feelings => game.director.Graph.TowardPlayer(Id);
 
     public void Assign() => Set(DayOneRules.Assignment(Willing));
-    public void Follow() => Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
-    public void Stop() => Set(NpcBehavior.Idle);
-
-    public void Respond(NpcReply reply)
+    public void Follow()
     {
-        bubble.text = Wrap(reply.Response.dialogue);
+        mark = null;
+        Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
+    }
+    public void Stop()
+    {
+        mark = null;
+        Set(NpcBehavior.Idle);
+    }
+
+    public void WalkTo(Transform destination, Transform lookAt)
+    {
+        Stop();
+        mark = destination;
+        facing = lookAt;
+        Seek(mark.position, agent.radius);
+    }
+
+    public void HelpCarry()
+    {
+        mark = null;
+        Set(NpcBehavior.Push);
+    }
+
+    public void Speak(string text)
+    {
+        bubble.text = Wrap(text);
         until = Time.time + game.Rules.SpeechSeconds;
+    }
+
+    public void Respond(NpcReply reply, ChatLine heard)
+    {
+        if (heard != null && (!game.Intro || !game.Intro.Choosing)) Speak(heard.Text);
+        if (mark || game.Intro && game.job.Active) return;
         var action = reply.Response.action_type;
         var next = NpcBehaviorRules.FromActionType(action, Behavior, game.job.Active);
         if (action == null) return;
@@ -107,19 +136,46 @@ public sealed class NpcBody : MonoBehaviour
         if (dir.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(dir);
     }
 
+    private float turnLeft;
+
+    public void Address()
+    {
+        if (!mark && (Behavior == NpcBehavior.Idle || Behavior == NpcBehavior.Follow))
+            turnLeft = game.Rules.ConversationTurnSeconds;
+    }
+
     private void Update()
     {
         if (!game.Running || !agent.isOnNavMesh) return;
+        if (mark)
+        {
+            if (!agent.pathPending && agent.remainingDistance <= game.Intro.tuning.SeatTolerance)
+            {
+                Face(facing);
+                if (!game.Intro.Seated) mark = null;
+            }
+            model.localRotation = Quaternion.identity;
+            label.text = definition.displayName;
+            return;
+        }
         var player = game.player.transform;
         float distance = PerceptionService.Distance(transform, player);
         if (NpcBehaviorRules.ShouldKeepAway(Feelings, Behavior, Social)) Behavior = NpcBehavior.KeepAway;
         else if (Behavior == NpcBehavior.KeepAway) Stop();
         WorkRate = 0;
         string status = "";
+        bool turning = turnLeft > 0;
+        if (turning)
+        {
+            var direction = Vector3.ProjectOnPlane(player.position - transform.position, Vector3.up);
+            if (direction.sqrMagnitude > .001f && (Behavior == NpcBehavior.Idle || Behavior == NpcBehavior.Follow))
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime / turnLeft);
+            turnLeft -= Time.deltaTime;
+        }
         switch (Behavior)
         {
             case NpcBehavior.Idle:
-                if (distance <= game.Rules.FaceRange) Face(player);
+                if (!turning && distance <= game.Rules.FaceRange) Face(player);
                 if (game.job.Active && Willing == Willingness.Refuse) status = "  /  Refusing";
                 break;
             case NpcBehavior.Follow:
@@ -149,7 +205,8 @@ public sealed class NpcBody : MonoBehaviour
                 if (PerceptionService.Distance(transform, point) > game.Rules.PushTolerance) break;
                 Face(game.job.transform);
                 var will = Willing;
-                if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(this), Social))
+                if (game.Intro) WorkRate = game.Intro.CarryRate(this);
+                else if (NpcBehaviorRules.KeepsPushing(Feelings, will, game.senses.Watched(this), Social))
                     WorkRate = NpcBehaviorRules.Effort(will, Social);
                 status = WorkRate > 0 ? "  /  Pushing" : "  /  Slacking";
                 break;
@@ -177,8 +234,15 @@ public sealed class NpcBody : MonoBehaviour
     {
         bool visible = game.senses.Watched(this);
         label.gameObject.SetActive(visible);
-        bubble.gameObject.SetActive(visible && Time.time < until);
+        bool thinking = game.Chat.Thinking == Id;
+        bubble.gameObject.SetActive(visible && (thinking || Time.time < until));
         if (!visible) return;
+        if (thinking)
+        {
+            until = 0;
+            int phase = Mathf.FloorToInt(Time.time / Mathf.Max(.01f, game.Rules.ConversationTurnSeconds)) % 3;
+            bubble.text = phase == 0 ? "." : phase == 1 ? ".." : "...";
+        }
         labelShadow.text = label.text;
         bubbleShadow.text = bubble.text;
         var view = game.view;
