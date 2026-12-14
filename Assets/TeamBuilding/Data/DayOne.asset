@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0382962205e45314b84dce8750734a1b, type: 3}
   m_Name: DayOne
   m_EditorClassIdentifier: Assembly-CSharp::DayOneAsset
+  art: {fileID: 11400000, guid: 736025c334817054c9e74a2c9675e110, type: 2}
   tuning:
     WalkSpeed: 5
     LookSensitivity: 0.14

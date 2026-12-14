@@ -26,7 +26,7 @@ public sealed class CompanyApp : MonoBehaviour
     private readonly List<string> messages = new();
     private readonly List<string> pings = new();
     private Font font;
-    private static readonly Color Ink = Hex("102432"), Mint = Hex("68F0CA"), Slate = Hex("254359"), Paper = Hex("F3F7EE");
+    private static readonly Color Ink = Hex("3D3E2B"), Mint = Hex("A2B562"), Slate = Hex("595A3D"), Paper = Hex("CAD6AA"), Rust = Hex("9A5A3C");
     private static Color Hex(string code) { ColorUtility.TryParseHtmlString("#" + code, out var c); return c; }
 
     private static RectTransform Box(Transform parent, string title, float x, float y, float w, float h)
@@ -43,6 +43,12 @@ public sealed class CompanyApp : MonoBehaviour
     {
         var r = Box(parent, "Panel", x, y, w, h);
         r.gameObject.AddComponent<Image>().color = color;
+        if (h > 8 && color != Color.white)
+        {
+            var edge = r.gameObject.AddComponent<Outline>();
+            edge.effectColor = color == Ink ? Slate : Ink;
+            edge.effectDistance = Vector2.one;
+        }
         return r;
     }
 
@@ -65,10 +71,12 @@ public sealed class CompanyApp : MonoBehaviour
         var b = r.gameObject.AddComponent<Button>();
         b.targetGraphic = r.GetComponent<Image>();
         var colors = b.colors;
+        colors.fadeDuration = 0;
         colors.normalColor = Mint;
         colors.highlightedColor = Paper;
         colors.selectedColor = Mint;
-        colors.disabledColor = Hex("7894A0");
+        colors.pressedColor = Hex("AEBA8B");
+        colors.disabledColor = Hex("AEBA8B");
         b.colors = colors;
         var t = Label(r, value, 5, 0, w - 10, 46, 18);
         t.alignment = TextAnchor.MiddleCenter;
@@ -87,6 +95,21 @@ public sealed class CompanyApp : MonoBehaviour
         f.targetGraphic = r.GetComponent<Image>();
         f.textComponent = t;
         return f;
+    }
+
+    public Text CreateCaption()
+    {
+        var box = Panel(screen.parent, 0, 0, 100, 30, Ink);
+        box.SetAsFirstSibling();
+        box.anchorMin = box.anchorMax = box.pivot = Vector2.zero;
+        box.GetComponent<Image>().raycastTarget = false;
+        var text = Label(box, "", 0, 0, 0, 0, 18);
+        text.alignment = TextAnchor.MiddleCenter;
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.offsetMin = new Vector2(9, 4);
+        text.rectTransform.offsetMax = new Vector2(-9, -4);
+        return text;
     }
 
     private void Start()
@@ -116,10 +139,10 @@ public sealed class CompanyApp : MonoBehaviour
         hud = Panel(screen, 20, 20, 404, 112, Ink);
         timer = Label(hud, "", 18, 5, 376, 69, 19);
         progress = Panel(Panel(hud, 18, 83, 368, 8, Slate), 0, 0, 0, 8, Mint);
-        prompt = Label(screen, "", 330, 658, 620, 50, 24);
+        prompt = Label(Panel(screen, 330, 658, 620, 50, Ink), "", 0, 0, 620, 50, 24);
         prompt.alignment = TextAnchor.MiddleCenter;
-        prompt.gameObject.AddComponent<Shadow>();
-        var banner = Panel(hud, 0, 120, 404, 90, Slate);
+        Prompt("");
+        var banner = Panel(hud, 0, 120, 404, 90, Rust);
         toast = Label(banner, "", 16, 0, 372, 90, 19);
         var keys = Panel(hud, 0, 714, 404, 46, Ink);
         Label(keys, "WASD  Move     TAB  Phone     F1  Graph", 16, 0, 380, 46, 18);
@@ -139,7 +162,7 @@ public sealed class CompanyApp : MonoBehaviour
             Button(phone,"Notifications",338,68,166,()=>Page(2)) };
         chat = Box(phone, "Chat", 22, 128, 482, 385);
         pinned = Label(chat, "", 0, 0, 482, 92);
-        pinned.color = Hex("FFD690");
+        pinned.color = Mint;
         var mask = Panel(chat, 0, 100, 482, 285, Slate);
         mask.gameObject.AddComponent<RectMask2D>();
         scroll = mask.gameObject.AddComponent<ScrollRect>();
@@ -170,7 +193,16 @@ public sealed class CompanyApp : MonoBehaviour
     private void Page(int n)
     {
         page = n;
-        for (int i = 0; i < tabs.Length; i++) tabs[i].targetGraphic.color = i == n ? Color.white : Hex("ACC2CA");
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            var colors = tabs[i].colors;
+            colors.normalColor = i == n ? Mint : Slate;
+            colors.selectedColor = colors.normalColor;
+            colors.highlightedColor = i == n ? Paper : Ink;
+            colors.pressedColor = colors.highlightedColor;
+            tabs[i].colors = colors;
+            tabs[i].GetComponentInChildren<Text>().color = i == n ? Ink : Paper;
+        }
         chat.gameObject.SetActive(n == 0);
         if (n == 0) ScrollToLatest();
         evidence.gameObject.SetActive(n == 1);
@@ -214,7 +246,7 @@ public sealed class CompanyApp : MonoBehaviour
             (target == null ? "Everyone nearby" : game.Body(target).definition.displayName) + "   >";
         int max = game.director.Tuning.MaxWordsPerLine, words = PlayerLine.CountWords(line.text);
         count.text = $"{words}/{max}";
-        count.color = words > max ? Color.red : Paper;
+        count.color = words > max ? Rust : Paper;
         budget.text = $"Lines left today: {game.Budget.Remaining}\n" + (game.Budget.IsExhausted ?
             "No time to talk. The tide's coming in." : game.events.Full ? "Queue full" :
             game.director.IsBusy ? "Waiting for a reply..." : $"{nearby.Count} nearby");
@@ -257,7 +289,11 @@ public sealed class CompanyApp : MonoBehaviour
     }
 
     public void Reply(NpcReply reply) => Append(reply.DisplayName, reply.Response.dialogue, game.Body(reply.NpcId).label.color);
-    public void Prompt(string value) => prompt.text = value;
+    public void Prompt(string value)
+    {
+        prompt.text = value;
+        prompt.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(value));
+    }
     private void Notify(string value)
     {
         pings.Add(value);

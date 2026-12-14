@@ -17,28 +17,17 @@ public sealed class NpcBody : MonoBehaviour
     public float WorkRate { get; private set; }
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
-    private TextMesh labelShadow, bubbleShadow;
-    private Vector3 labelAnchor, bubbleAnchor;
+    private UnityEngine.UI.Text caption;
+    private string lastLabel, lastSpeech;
 
-    private void Awake() => Head = model.Find("Head");
-
-    private void Start()
+    private void Awake()
     {
-        labelAnchor = label.transform.localPosition;
-        bubbleAnchor = bubble.transform.localPosition;
-        labelShadow = Shadow(label);
-        bubbleShadow = Shadow(bubble);
+        Head = model.Find("Head");
+        label.color = new Color32(202, 214, 170, 255);
+        // Keep the authored text sources, but draw only the full-resolution caption.
+        label.GetComponent<Renderer>().enabled = bubble.GetComponent<Renderer>().enabled = false;
     }
 
-    private static TextMesh Shadow(TextMesh source)
-    {
-        var shadow = Instantiate(source, source.transform);
-        shadow.transform.localPosition = new Vector3(.017f, -.018f, .01f);
-        shadow.transform.localRotation = Quaternion.identity;
-        shadow.color = new Color(.04f, .08f, .12f);
-        shadow.GetComponent<Renderer>().sortingOrder = -1;
-        return shadow;
-    }
     private float until;
     private Vector3 retreat;
     private SocialTuning Social => game.director.Tuning;
@@ -175,47 +164,49 @@ public sealed class NpcBody : MonoBehaviour
 
     public void PlaceLabels(List<Rect> occupied)
     {
+        if (!caption) caption = game.app.CreateCaption();
+        var box = (RectTransform)caption.transform.parent;
         bool visible = game.senses.Watched(this);
-        label.gameObject.SetActive(visible);
-        bubble.gameObject.SetActive(visible && Time.time < until);
+        box.gameObject.SetActive(visible);
         if (!visible) return;
-        labelShadow.text = label.text;
-        bubbleShadow.text = bubble.text;
-        var view = game.view;
-        label.transform.rotation = bubble.transform.rotation = view.transform.rotation;
-        label.transform.localPosition = labelAnchor;
-        bubble.transform.localPosition = bubbleAnchor;
 
-        // At the crate several heads can line up. Lift each overlapping caption
-        // just clear of the earlier ones, preserving its depth and horizontal aim.
-        var rect = CaptionRect(label);
-        if (bubble.gameObject.activeSelf)
+        string speech = Time.time < until ? bubble.text : null;
+        string title = label.text;
+        if (lastLabel != title || lastSpeech != speech)
         {
-            var speech = CaptionRect(bubble);
-            rect.min = Vector2.Min(rect.min, speech.min);
-            rect.max = Vector2.Max(rect.max, speech.max);
+            lastLabel = title;
+            lastSpeech = speech;
+            caption.text = string.IsNullOrEmpty(speech) ? lastLabel : lastLabel + "\n" + speech;
         }
-        float bottom = rect.yMin;
+        Vector2 canvas = ((RectTransform)box.parent).rect.size;
+        float width = Mathf.Min(caption.preferredWidth + 20, Mathf.Min(canvas.x - 8, 380));
+        if (box.sizeDelta.x != width) box.sizeDelta = new Vector2(width, box.sizeDelta.y);
+        float height = caption.preferredHeight + 10;
+        var point = game.view.WorldToViewportPoint(Head.position + Vector3.up * (Head.lossyScale.y * .5f + .11f));
+        var rect = new Rect(Mathf.Clamp(point.x * canvas.x - width / 2, 4, canvas.x - width - 4),
+            point.y * canvas.y, width, height);
+
+        // Lift overlapping captions together with their speech, keeping the head's x.
         for (int i = 0; i < occupied.Count; i++)
         {
             if (!rect.Overlaps(occupied[i])) continue;
-            rect.y = occupied[i].yMax;
-            i = -1; // The new position may overlap an earlier caption.
+            rect.y = occupied[i].yMax + 4;
+            i = -1;
         }
+        // If the stack reaches the top, look for room below it instead.
+        if (rect.yMax > canvas.y - 4)
+        {
+            rect.y = canvas.y - height - 4;
+            for (int i = 0; i < occupied.Count; i++)
+            {
+                if (!rect.Overlaps(occupied[i])) continue;
+                rect.y = occupied[i].yMin - height - 4;
+                i = -1;
+            }
+        }
+        rect.y = Mathf.Max(4, rect.y);
         occupied.Add(rect);
-        if (rect.yMin == bottom) return;
-        var point = view.WorldToViewportPoint(label.transform.position);
-        point.y += rect.yMin - bottom;
-        var shift = view.ViewportToWorldPoint(point) - label.transform.position;
-        label.transform.position += shift;
-        bubble.transform.position += shift;
-    }
-
-    private Rect CaptionRect(TextMesh text)
-    {
-        var bounds = text.GetComponent<Renderer>().localBounds;
-        Vector2 min = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.min));
-        Vector2 max = game.view.WorldToViewportPoint(text.transform.TransformPoint(bounds.max));
-        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        box.sizeDelta = rect.size;
+        box.anchoredPosition = rect.position;
     }
 }
