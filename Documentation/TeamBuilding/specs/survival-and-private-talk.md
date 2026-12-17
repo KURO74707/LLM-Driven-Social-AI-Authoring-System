@@ -1,0 +1,267 @@
+# Survival, overheard talks and private talks
+
+**Owner:** Codex (Core + Unity) · **Spec and review:** Claude · **Playtest:** Emily
+**Status:** written Dec 18, 2026. **Not started. Don't begin until Emily says go.**
+**Branch:** `codex/survival-and-talk`, from `claude/project-thread-kwdbm6`. PR into that branch.
+**Read first:** `AGENTS.md`, `specs/proximity-chat.md`, `specs/phase-3-day2.md`.
+
+## Why
+
+Emily, Dec 17-18: the island stays, but the game needs more action and more "real" conversation.
+
+1. **Survival:** everyone has to gather food, water and materials to get through each day. The player collects supplies while investigating.
+2. **Conversations happen without you:** NPCs talk to each other in front of the player or behind their back. You overhear them, catch fragments, or miss them.
+3. **A reason to investigate:** the player stumbles on something wrong while doing survival work (the rope).
+4. **Talking like the real world:** speaking out loud is heard by everyone nearby (already built). New: you can **pull someone aside** to talk privately, or **DM** them. Others may notice. If you keep pulling the same person aside, the rest get suspicious. A partner who doesn't trust you may **pass on** what you said.
+
+Normal Core rules still apply: no `UnityEngine` in Core, EditMode tests for every new rule, all numbers in `SocialTuning`, all authored text in assets. Code decides consequences; the LLM only phrases.
+
+## Overview
+
+| Part | New Core | Used on |
+| --- | --- | --- |
+| A. Survival loop | `Supply`, `ForageSpot`, `SupplyStash`, `DailyQuota`, `Rationing` | Day 1-3 daytime, every campfire |
+| B. Overheard NPC talks | `NpcConversation`, `ConversationLine`, `Candor`, `OverheardLog` | Day 1-3 |
+| C. Private talks and leaks | `PullAside`, `PrivateTalk`, `PrivateTalkLog`, `LeakReport` | Day 1-3, every campfire |
+| D. The hook | content only (Day 1 beats) | Day 1 |
+
+Suggested order: **C, then B, then A, then D.** C and B build on the chat box and matter on every day. A is the most new content.
+
+---
+
+## A. Survival loop
+
+Keep it light. There is **one shared team stash**, and **nobody has a personal hunger bar**.
+
+### Rules
+
+- **3 supplies:** `Food`, `Water`, `Materials` (wood, rope, tools).
+- **Forage spots** are places on the island where you hold E to gather 1 unit (`IslandTuning.ForageSeconds`, default 1.5 s). Each spot has a daily `Yield` and is empty once used up. It refills the next morning.
+  - Island spots: spring (water), coconut grove (food), tide pools (food), wreck debris (materials), driftwood (materials).
+  - **Private spots** have an `OwnerId`. Taking from one is a `Search` event on the owner, perceived by sight like any search. The main one is Alex's snack stash (food, and C3 on Day 2).
+  - A spot can hold a clue (`ClueId`). The player gets it the first time they gather there.
+- **Morning quota:** the company app posts a daily target ("Hydration KPI: 5 units 🙂"). At sunset, each missed supply costs the leader `QuotaMissRespect` (5) and adds `QuotaMissAnger` (3) with every NPC.
+- **NPCs forage too.** At the morning brief, each NPC is sent to a spot. Every NPC walks to their spot and gathers on a timer (`NpcForageSeconds`, 20 s per unit). Where people go is information, and the NPC talks (part B) happen at these spots.
+  - Willingness uses the existing `JobWillingness`. A reluctant NPC gathers at half rate. An NPC who refuses wanders off.
+  - **Slacking when unwatched:** an NPC only gathers while `KeepsPushing(...)` is true, exactly like the crate.
+  - **Alex hoards.** Authored data, not a system: Alex brings back 1 unit fewer than he gathered per trip, and puts it in his stash. If the player sees him do it, that's a `Search`-like tell. It's a red herring that makes Alex look guilty for the wrong reason.
+- **Who brought what** is tracked per actor per day (`SupplyStash.BroughtBy`), for the campfire and the receipt ("Alex brought back nothing all day").
+- The stash carries between days in `RunState`.
+
+### Dinner at the campfire: `Rationing.Serve`
+
+When the player sits at the fire, before the debrief, a small panel lists who's present with a checkbox each, plus "You". A ration costs 1 food and 1 water. Serve in the order checked, then apply:
+
+| Case | Toward the player |
+| --- | --- |
+| Fed | Trust +`RationFedTrust` (3) |
+| Not fed | Trust −`RationSkippedTrust` (10), Anger +`RationSkippedAnger` (15) |
+| Not fed although a ration was left after serving (on purpose) | also Fear +`RationDeliberateFear` (10) |
+| Every other NPC at the fire, per person starved on purpose | Fear +`RationWitnessFear` (4) (controlling food) |
+| The player skipped their own ration while anyone was short | every NPC present: Respect +`RationLeaderSacrificeRespect` (8) |
+
+Record each "not fed" and "starved on purpose" in the `RunLedger` as an NPC-facing player act ("You didn't feed Morgan.").
+
+### Core API
+
+```csharp
+public enum Supply { Food, Water, Materials }
+public sealed class ForageSpot { Id, Supply, Yield, Noun, OwnerId?, ClueId?; bool IsPrivate; SocialEvent ToSearchEvent(seq, actorId, witnesses) /* null if not private */ }
+public sealed class SupplyStash { Count(Supply); Remaining(spot); bool Gather(spot, actorId, day); Add(supply, n, actorId, day); bool TryTake(supply, n); int BroughtBy(actorId, day); NewDay() }
+public sealed class DailyQuota { Food, Water, Materials; IReadOnlyList<Supply> CheckAtSunset(stash, graph, tuning) /* applies the misses */ }
+public static class Rationing { IReadOnlyList<RationResult> Serve(graph, stash, presentNpcIds, chosenNpcIds, playerEats, tuning); int Rations(stash) }
+```
+
+### Tests (EditMode, `SurvivalTests`)
+
+1. Gathering stops at the spot's yield and refills after `NewDay`.
+2. `BroughtBy` counts per actor and per day.
+3. Taking from a private spot gives a `Search` event on the owner; a public spot gives null.
+4. A missed quota applies Respect and Anger to every NPC, scaled by the number of misses.
+5. Rations: fed NPCs gain Trust; with plenty left, an unchosen NPC is "on purpose" (Fear) and the others gain witness Fear.
+6. With not enough rations, an NPC left out is not "on purpose".
+7. The player skipping their ration while someone is short gives everyone Respect.
+
+---
+
+## B. Overheard NPC talks
+
+Short **authored** conversations between two NPCs, played at a spot whether or not the player is there. The truth stays authored. These are not LLM chatter.
+
+### Rules
+
+- A conversation has an id, a day, 2 speakers, a spot, a trigger (milestone or seconds into the day, like `StoryBeat`), and 3-6 lines. Each line has a speaker, the text, an optional **cover line**, and an optional **fact id**.
+- Speakers walk to the spot first. Lines play every `ConversationLineSeconds` (3 s). Each line goes to the chat box through `ProximityChatLog.Heard(speaker, other, text, distance, now)`. That gives clear, muffled or nothing by distance, which already exists. Bubbles only show on screen.
+- **They clam up when they notice you (`Candor`).** Before each line, if the speaker can **see** the player (sight and line of sight, from the NPC's eyes, not the camera) within `CandorNoticeRadius` (10 m), and their Trust in the player is below `CandorMinTrust` (60), they say the cover line instead ("Anyway. Nice weather."). If the line has no cover line, they go quiet until the player leaves. So to hear the truth, you sneak: come from behind rocks or trees, or stand at the edge of earshot.
+- **Facts:** a line with a fact id, heard **clearly** and **not covered**, counts as that NPC revealing the fact (`graph.MarkRevealed(speaker, factId)`, `ledger.RecordFact`). Overhearing can unlock the same gates as being told.
+- **Outcome per conversation** for the receipt: `Heard` (at least half the lines clear and none covered), `Partial`, `Covered` (they noticed you), `Missed` (nothing heard). The ending receipt lists the talks you missed ("You missed: Morgan and Priya arguing at the spring, Day 2.").
+- A conversation runs once. If a speaker is busy (the player is talking to them, or they're carrying something), it waits up to 30 s, then is skipped and counts as `Missed`.
+
+### Content (authored in the Day assets; first pass)
+
+| Id | Day | Who, where | Gist | Fact |
+| --- | --- | --- | --- | --- |
+| `t1_priya_morgan_spring` | 1 | Priya, Morgan at the spring | Priya: "We agreed. It was an accident." Morgan: "You made me late, Priya." | `m2_priya_pulled_aside` (Morgan's line) |
+| `t1_sam_alex_grove` | 1 | Sam, Alex at the coconut grove | Sam is sure about Morgan's hand. Alex agrees a bit too fast. | none (fear lie flavour) |
+| `t2_alex_priya_stash` | 2 | Alex, Priya near the log pile | Priya mentions the "routine" incident report; Alex asks whether expenses come up in it. | `p2_layoffs_planned` (Priya) |
+| `t2_morgan_sam_beach` | 2 | Morgan, Sam on the beach | Morgan corners Sam about the photo; Sam: "I took it for the app!" | `s2_took_photo` (Sam) |
+| `t2_night_whisper` | 2 evening | Alex, Morgan behind the tents | Alex sounds out who Morgan will vote to leave behind. | none |
+
+Codex writes the full lines. Keep each line under 15 words, dark-humour tone, and give every truth-revealing line a cover line.
+
+### Core API
+
+```csharp
+public sealed class ConversationLine { SpeakerId, Text, CoverText?, FactId? }
+public sealed class NpcConversation { Id, Day, SpeakerIds[2], SpotId, AfterMilestone?, DelaySeconds, Lines, Summary /* receipt text */ }
+public static class Candor { bool SpeaksFreely(SocialGraph g, string speakerId, bool seesPlayer, float distanceToPlayer, SocialTuning t) }
+public enum OverheardOutcome { Missed, Covered, Partial, Heard }
+public sealed class OverheardLog {
+    FactReveal Record(NpcConversation c, int lineIndex, Audibility heard, bool covered, SocialGraph g) // returns the fact if one unlocked
+    OverheardOutcome Outcome(string conversationId)
+    IReadOnlyList<NpcConversation> Missed(int day)
+}
+```
+
+### Tests (`OverheardTests`)
+
+1. A speaker who sees the player within `CandorNoticeRadius` with low Trust doesn't speak freely; with high Trust, or not seeing the player, they do.
+2. A fact line heard clearly and uncovered marks the fact revealed; muffled or covered doesn't.
+3. Outcomes: all clear means `Heard`, any covered means `Covered`, some muffled means `Partial`, nothing means `Missed`.
+4. `Missed(day)` lists only that day's missed talks.
+
+---
+
+## C. Private talks and leaks
+
+### How the player talks privately
+
+| Way | How | Who hears | Who notices |
+| --- | --- | --- | --- |
+| Out loud (exists) | Chat box, Enter | Everyone in earshot (8 m clear, 14 m muffled) | Everyone who hears |
+| **Pull aside** (new) | Look at an NPC within 3 m, press **G** ("Pull aside"). If they agree, they follow you; talk once you're `PrivateTalkMinDistance` (12 m) from everyone else. | Only NPCs within `WhisperRadius` (3 m). Private lines are whispered. | Anyone who **sees** the two of you together during the talk |
+| DM (exists in the phone) | Company app, DM thread | Only the partner | Nobody, unless the partner leaks it |
+
+### Pull aside
+
+- **Will they come? (`PullAside.Answer`)**
+  - `Willing` if Trust ≥ `PullAsideMinTrust` (45) or Respect ≥ `PullAsideMinRespect` (55).
+  - `Compelled` if Fear ≥ `PullAsideMinFear` (50). They come, but nervous; fear lies still apply.
+  - Otherwise `Refuses` ("Whatever it is, say it here."). A refusal is said out loud, so everyone nearby hears it.
+- While pulled aside: the partner follows at 1.5 m. The chat box shows **"Private with Sam ▸"** and lines use `WhisperRadius` for hearing instead of `HearingRadius`. Muffled whispers reach 1.5× that radius. Everything else (line budget, word limit, Director, `FactGate`, showing evidence) works as normal.
+- It ends when the player presses G again, walks more than 6 m from the partner, or after `PrivateTalkMaxLines` (4) lines. The partner walks back to what they were doing.
+
+### Being noticed
+
+- During a private talk, every NPC who **sees** the pair (`Perception.CanSee`, from the NPC) is recorded as a sighting: *observer saw the player alone with partner*. One sighting per observer per talk.
+- **Suspicion (`PrivateTalkLog.RecordSeen`):** once an observer has seen the player alone with the **same** partner `PrivateSuspicionThreshold` (2) times, each further sighting (including that one) applies:
+  - observer → player: Trust −`PrivateSuspicionTrust` (6), Anger +`PrivateSuspicionAnger` (4)
+  - observer → partner: Trust −`PrivateSuspicionPartnerTrust` (5) ("what are those two planning?")
+  - a `RunLedger` NPC act: "Morgan noticed you keep talking to Sam alone."
+- The observer may bring it up: add one line to their Director context next time they reply ("You've seen the player whisper with Sam twice."). Don't hard-code a reaction.
+
+### Leaks
+
+- **When a talk ends** (pull-aside or a DM thread at the end of the day), check the partner. They will **leak** if Trust < `LeakMaxTrust` (35) or Anger ≥ `LeakMinAnger` (70).
+- **At the next campfire**, after gossip (`Campfire.RunEvening`), each pending leak runs once:
+  - **Listener:** an NPC the player **named** in the private talk, if present (most dramatic). Otherwise the present NPC the partner trusts most.
+  - **Effect on the listener toward the player:** Trust −`LeakTrust` (8). It doubles if the listener was named. "You talk about me behind my back?"
+  - **Evidence travels:** every clue the player showed in that private talk counts as shown to the listener (`MarkEvidenceShown`). If it was Greg's phone, the listener learns the player's secret too (`MarkKnowsPlayerSecret`). This is the big risk of confiding in the wrong person.
+  - Debrief line in the chat box: "Sam tells Morgan what you said in private: "…"" (quote the player's most recent line from that talk, cut to 15 words).
+- **The screenshot (DMs only).** If the partner's Anger ≥ `LeakToGroupMinAnger` (85), they post the DM to the group chat instead ("📸 lol look what Riley sent me"). Every NPC becomes a listener. This happens right away, not at the campfire.
+- Each talk leaks at most once. Record each leak in the ledger, so it shows on the ending receipt.
+
+### Core API
+
+```csharp
+public enum PullAsideAnswer { Refuses, Willing, Compelled }
+public static class PullAside { PullAsideAnswer Answer(RelationshipValues towardPlayer, SocialTuning t) }
+public enum PrivateChannel { InPerson, Dm }
+public sealed class PrivateTalk { Id, PartnerId, Day, Channel; IReadOnlyList<string> PlayerLines; IReadOnlyList<string> ShownClueIds; bool Ended; bool WillLeak; AddPlayerLine(text); AddShownClue(clue) }
+public sealed class PrivateTalkLog {
+    PrivateTalk Begin(string partnerId, int day, PrivateChannel channel)
+    void End(PrivateTalk talk, SocialGraph g, SocialTuning t)                         // decides WillLeak
+    IReadOnlyList<SuspicionReport> RecordSeen(PrivateTalk talk, IEnumerable<string> observerIds, SocialGraph g, SocialTuning t) // applies
+    int Sightings(string observerId, string partnerId)
+    IReadOnlyList<LeakReport> SpreadLeaks(SocialGraph g, IEnumerable<string> presentNpcIds, IEnumerable<ClueInfo> clueCatalog, SocialTuning t) // campfire; applies
+    LeakReport Screenshot(PrivateTalk dm, SocialGraph g, IEnumerable<ClueInfo> clueCatalog, SocialTuning t) // null unless the partner is angry enough
+}
+```
+
+Naming detection: a player line names an NPC if it contains their `DisplayName` or id as a whole word, case-insensitive.
+
+### Tests (`PrivateTalkTests`)
+
+1. `PullAside.Answer` gives Willing, Compelled or Refuses at the thresholds.
+2. The first sighting does nothing; reaching the threshold applies to the observer (toward the player and toward the partner); a different partner has its own count.
+3. The same observer seen twice in one talk counts once.
+4. A trusting partner doesn't leak; low Trust or high Anger does.
+5. The leak goes to the named NPC if present, otherwise to whoever the partner trusts most; a named listener takes double.
+6. Evidence shown privately counts as shown to the listener; Greg's phone also spreads the player's secret.
+7. A talk leaks once only.
+8. Screenshot: only DMs, only at `LeakToGroupMinAnger`; every NPC is affected.
+
+---
+
+## D. The hook: why the player starts investigating
+
+Tie it to survival, so the player finds it by doing the work and not because a quest marker points at it. Day 1 is already built, so this is a content change to the Day 1 assets, not new systems.
+
+1. **Day 1 morning quota includes "Materials: rope for the shelter".** Morgan's brief: "The trust fall rope is still up at the lookout. Someone go get it."
+2. The cliff lookout becomes a forage spot (`lookout_rope`, materials, yield 1) holding **C1**. Gathering it gives the rope and the clue together. The notification reads: "This rope didn't snap. It's been cut halfway through."
+3. If the player never goes, an NPC is sent there in the afternoon and comes back with "half a rope". Then C1 sits in the stash and the player can inspect it there. The hook is never missable.
+4. **Backup oddities** that point the same way (pick any; all are authored beats):
+   - The emergency radio in the supply crate is missing its battery pack (the crate already exists on Day 1). Someone doesn't want rescue yet.
+   - Greg's phone, once found, gets one more message after he died: "Audit moved to Monday. Bring receipts. – Finance".
+
+---
+
+## New tuning (`SocialTuning` unless noted)
+
+| Name | Default | Part |
+| --- | --- | --- |
+| `QuotaMissRespect` / `QuotaMissAnger` | 5 / 3 | A |
+| `RationFedTrust` | 3 | A |
+| `RationSkippedTrust` / `RationSkippedAnger` | 10 / 15 | A |
+| `RationDeliberateFear` / `RationWitnessFear` | 10 / 4 | A |
+| `RationLeaderSacrificeRespect` | 8 | A |
+| `NpcForageSeconds` | 20 | A |
+| `IslandTuning.ForageSeconds` | 1.5 | A |
+| `ConversationLineSeconds` | 3 | B |
+| `CandorNoticeRadius` / `CandorMinTrust` | 10 / 60 | B |
+| `PullAsideMinTrust` / `PullAsideMinRespect` / `PullAsideMinFear` | 45 / 55 / 50 | C |
+| `WhisperRadius` | 3 | C |
+| `PrivateTalkMinDistance` / `PrivateTalkMaxLines` | 12 / 4 | C |
+| `PrivateSuspicionThreshold` | 2 | C |
+| `PrivateSuspicionTrust` / `PrivateSuspicionAnger` / `PrivateSuspicionPartnerTrust` | 6 / 4 / 5 | C |
+| `LeakMaxTrust` / `LeakMinAnger` / `LeakToGroupMinAnger` | 35 / 70 / 85 | C |
+| `LeakTrust` | 8 | C |
+
+## Changes to existing specs
+
+- **`phase-3-day2.md`:** the SOS sign job stays as the day's group job. Add a forage phase before it: the morning quota, NPCs sent to spots, and talks `t2_*`. Alex's snack stash becomes a private forage spot (food) that also holds C3. The Day 2 campfire adds dinner (`Rationing`) before the debrief and leaks after gossip.
+- **Day 3 (`phase-3-day3.md`, not written yet):** the receipt adds "Talks you missed", "Who you fed", and "Leaks". The vote can use who was starved (Anger) as usual through the values. No new rules.
+- **`proximity-chat.md`:** its "Out of scope" list (NPC-to-NPC talks, whispering) is now covered by this spec.
+- **Design doc:** update the core loop, the player actions (add pull aside, gather, ration) and Day 1's hook once this is approved.
+
+## Acceptance (manual, run once in the Editor)
+
+1. Day 1: the morning quota shows in the app. Gathering at the spring 3 times adds 3 water; the 4th says it's empty.
+2. Going for the rope at the lookout gives the rope and C1 together, with the "cut halfway" notification.
+3. Stand behind a rock 6 m from the spring while Priya and Morgan talk: you hear the real lines, and Morgan's fact shows as revealed in F1. Walk up in plain view: they switch to cover lines.
+4. Pull Sam aside (G) with Trust 60: Sam follows. With Trust 20, Respect 20 and Fear 10: Sam refuses out loud.
+5. Pull Sam aside twice in view of Morgan: after the second, F1 shows Morgan's Trust in the player and in Sam dropping.
+6. Show Greg's phone to Sam privately while Sam's Trust is 20. At the campfire, Sam leaks it to the person they trust most, and that person now knows the player's secret.
+7. Make Morgan's Anger 90, then DM Morgan: Morgan posts it to the group chat.
+8. At dinner, leave Morgan out with rations to spare: Morgan's Fear and Anger rise, and the others gain a little Fear. Skip your own ration while short: everyone gains Respect.
+9. Miss the water quota: every NPC loses Respect at sunset.
+10. All EditMode tests pass, including the new `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`. Zero Console errors.
+
+## PR checklist
+
+- [ ] Description per `AGENTS.md` (Summary, How to test, Acceptance checklist, Spec questions, GIF)
+- [ ] GIF 1: sneaking up on an NPC talk, then being noticed and hearing a cover line
+- [ ] GIF 2: a pull-aside, then the leak at the campfire
+- [ ] Top-down screenshot of forage spots and talk spots, with sightlines
+- [ ] No ids, thresholds or authored text in MonoBehaviours
+- [ ] Input System only; G added to the existing action map
