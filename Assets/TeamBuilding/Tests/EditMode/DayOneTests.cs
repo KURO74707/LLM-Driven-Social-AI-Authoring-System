@@ -4,6 +4,15 @@ using TeamBuilding.Social;
 public class DayOneTests
 {
     [Test]
+    public void DayOneWorldTiming()
+    {
+        var rules = new IslandTuning();
+        Assert.That(rules.ForageSeconds, Is.EqualTo(1.5f));
+        Assert.That(rules.TalkWaitSeconds, Is.EqualTo(30f));
+        Assert.That(rules.RopeFetchSeconds, Is.EqualTo(240f));
+    }
+
+    [Test]
     public void DefaultCameraFitsTheShoulderRig()
     {
         var rules = new IslandTuning();

@@ -91,6 +91,12 @@ public sealed class GameSession : MonoBehaviour
             return;
         }
         if (!job.State.IsComplete && Left > 0) return;
+        EndDayOne();
+    }
+
+    internal void EndDayOne()
+    {
+        if (!Running) return;
         Running = false;
         job.Finish();
         foreach (var body in bodies) body.Stop();

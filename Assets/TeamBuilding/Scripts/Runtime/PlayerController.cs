@@ -10,6 +10,10 @@ public sealed class PlayerController : MonoBehaviour
     public GameSession game;
     public CharacterController motor;
     public InputActionAsset controls;
+    public ForageSpotMarker[] spots = System.Array.Empty<ForageSpotMarker>();
+    private PrototypeRun run;
+    private ForageSpotMarker gathering;
+    private float held;
     public bool Pushing { get; private set; }
     private InputActionMap map;
     private Vector3 stumble;
@@ -19,6 +23,7 @@ public sealed class PlayerController : MonoBehaviour
 
     private void Start()
     {
+        run = game.GetComponent<PrototypeRun>();
         pitch = Mathf.Clamp(Rules.InitialPitch, IslandTuning.MinPitch, IslandTuning.MaxPitch);
         occluders = LayerMask.GetMask("Occluder");
         PlaceCamera();
@@ -60,6 +65,8 @@ public sealed class PlayerController : MonoBehaviour
         if (!game.Running) return;
         if (!game.Chat.IsOpen && map["App"].WasPressedThisFrame()) game.app.Toggle();
         game.app.Prompt("");
+        if (remaining > 0 || game.app.IsOpen || game.Chat.IsOpen || map["Talk"].WasPressedThisFrame())
+            gathering = null;
         if (remaining > 0)
         {
             motor.Move(stumble * Mathf.Min(Time.deltaTime, remaining));
@@ -93,29 +100,55 @@ public sealed class PlayerController : MonoBehaviour
         if (game.Intro && game.Intro.AtTent(use)) return;
         var clue = game.pickups.FirstOrDefault(p => p.gameObject.activeSelf &&
             Vector3.Distance(p.transform.position, transform.position) <= Rules.PickupRange);
+        bool canPush = (!game.Intro || game.Intro.CanPush) && game.job.PlayerPoint();
+        var spot = !clue && run && !canPush ? NearbySpot() : null;
+        if (spot != gathering) held = 0;
+        gathering = spot;
         if (clue)
         {
             game.app.Prompt("E: pick up  /  " + clue.clue.displayName);
             if (use) clue.Collect(game.inventory);
         }
-        else if ((!game.Intro || game.Intro.CanPush) && game.job.PlayerPoint())
+        else if (canPush)
         {
             Pushing = map["Push"].IsPressed();
             game.app.Prompt(Pushing ? "Pushing  /  Release E to stop" : "Hold E to push");
             if (Pushing) game.job.Begin();
         }
+        else if (spot)
+        {
+            held = map["Interact"].IsPressed() ? held + Time.deltaTime : 0;
+            if (held > 0 && held >= Rules.ForageSeconds)
+            {
+                spot.Gather(game, run);
+                held = 0;
+            }
+            else
+            {
+                string progress = held > 0 ? $"   {held / Rules.ForageSeconds:P0}" : "";
+                game.app.Prompt($"Hold E to gather {spot.supply}   /   {run.Stash.Remaining(spot.Spot)} left{progress}");
+            }
+        }
         else if (npc && (!game.Intro || !game.Intro.Seated))
         {
             bool following = npc.Behavior == NpcBehavior.Follow;
-            bool invite = !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
+            bool invite = !npc.OnTrip && !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
             game.app.Prompt(npc.definition.displayName + "   F  Shove" + (invite ? following ? "   E  Wait here" : "   E  Walk with me" : ""));
             if (invite && use)
             {
                 foreach (var other in game.bodies)
-                    if (other != npc && other.Behavior == NpcBehavior.Follow) other.Stop();
+                    if (other != npc && other.Behavior == NpcBehavior.Follow) other.Follow();
                 npc.Follow();
             }
         }
+    }
+
+    private ForageSpotMarker NearbySpot()
+    {
+        foreach (var spot in spots)
+            if (Vector3.Distance(spot.transform.position, transform.position) <= Rules.PickupRange &&
+                run.Stash.Remaining(spot.Spot) > 0) return spot;
+        return null;
     }
 
     private void PlaceCamera()

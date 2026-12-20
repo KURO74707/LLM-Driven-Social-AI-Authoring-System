@@ -96,6 +96,13 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void DebugPresetsCoverEveryEnding()
+        {
+            Assert.That(DayThreeContent.Presets().Select(p => p.ExpectedWhenAccusingCulprit).Distinct(),
+                Is.EquivalentTo(System.Enum.GetValues(typeof(Ending))));
+        }
+
+        [Test]
         public void EveryDayThreePresetReachesItsEndingWhenAlexIsAccused()
         {
             foreach (var preset in DayThreeContent.Presets())

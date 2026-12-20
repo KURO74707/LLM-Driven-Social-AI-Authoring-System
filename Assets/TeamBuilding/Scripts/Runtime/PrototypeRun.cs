@@ -26,6 +26,9 @@ public sealed class PrototypeRun : MonoBehaviour
     private GameSession game;
     private readonly Dictionary<int, SocialEvent> submitted = new Dictionary<int, SocialEvent>();
     private readonly HashSet<string> milestones = new HashSet<string>();
+    private BeatScheduler phone;
+    private float sunsetTime;
+    private readonly List<string> eveningMessages = new();
     private Stage stage = Stage.Day;
     private bool begun, wasRunning;
 
@@ -49,7 +52,7 @@ public sealed class PrototypeRun : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Attach()
     {
-        foreach (var session in FindObjectsByType<GameSession>(FindObjectsSortMode.None))
+        foreach (var session in FindObjectsByType<GameSession>())
             if (!session.GetComponent<DayZeroDirector>() && !session.GetComponent<PrototypeRun>())
                 session.gameObject.AddComponent<PrototypeRun>();
     }
@@ -57,7 +60,9 @@ public sealed class PrototypeRun : MonoBehaviour
     private void Awake()
     {
         game = GetComponent<GameSession>();
-        foreach (var talk in IslandTalkContent.Conversations(1)) Overheard.Schedule(talk);
+        // CompanyApp already posts the live quota at start, ahead of the authored 30 s reminder.
+        if (game.player.spots.Length > 0)
+            phone = new BeatScheduler(IslandTalkContent.PhoneBeats(1).Where(b => b.Id != "d1_quota"));
     }
 
     private void OnEnable()
@@ -81,7 +86,12 @@ public sealed class PrototypeRun : MonoBehaviour
     private string Name(string id) => id == null ? "nobody" : id == Graph.PlayerId ? PlayerName : Graph.TryGetNpc(id, out var n) ? n.DisplayName : id;
 
     /// <summary>Report a story milestone ("job_started", "job_done", IslandTalkContent.RopeFound). Each counts once.</summary>
-    public bool Milestone(string id) => id != null && milestones.Add(id);
+    public bool Milestone(string id)
+    {
+        if (id == null || !milestones.Add(id)) return false;
+        phone?.StepCompleted(id, game.Seconds);
+        return true;
+    }
     public bool Reached(string id) => milestones.Contains(id);
 
     private void OnSubmitted(SocialEvent e)
@@ -96,7 +106,11 @@ public sealed class PrototypeRun : MonoBehaviour
         Ledger.RecordEvent(e, changes, game.director.Graph.PlayerId);
     }
 
-    private void OnClue(ClueInfo clue) => Ledger.RecordClue(clue, TeamBuildingCast.PlayerId);
+    private void OnClue(ClueInfo clue)
+    {
+        Ledger.RecordClue(clue, TeamBuildingCast.PlayerId);
+        if (stage == Stage.Day && clue.Id == Evidence.CutRope) Milestone(IslandTalkContent.RopeFound);
+    }
 
     private void Update()
     {
@@ -106,6 +120,12 @@ public sealed class PrototypeRun : MonoBehaviour
             begun = true;
             Ledger.Begin(Graph, 1);
             Stash.NewDay();
+            if (game.player.spots.Length > 0)
+            {
+                new DayOneTalks(game, this).Begin();
+                var rope = game.player.spots.Single(s => s.Spot.ClueId == Evidence.CutRope);
+                StartCoroutine(rope.FetchRope(game, this));
+            }
         }
 
         var keys = Keyboard.current;
@@ -118,7 +138,31 @@ public sealed class PrototypeRun : MonoBehaviour
         }
 
         if (stage == Stage.Day && wasRunning && !game.Running) EndDayOne();
+        if (phone != null && begun && stage <= Stage.Campfire) TickPhone();
         wasRunning = game.Running;
+    }
+
+    private void TickPhone()
+    {
+        if (game.job.Active && !Reached(DayTwoContent.Milestones.JobStarted))
+            Milestone(DayTwoContent.Milestones.JobStarted);
+        // Completing the haul stops the tide clock immediately. Keep the delayed texts readable
+        // on the sunset and campfire cards, without starting any more daytime reminders.
+        float now = game.Seconds + (stage == Stage.Day ? 0 : Time.time - sunsetTime);
+        foreach (var beat in phone.Due(now))
+        {
+            if (stage != Stage.Day && beat.AfterStep == null) continue;
+            if (beat.Channel == BeatChannel.Notification)
+            {
+                game.app.Notify(beat.Text, defer: true);
+                continue;
+            }
+            bool group = beat.Channel == BeatChannel.GroupChat;
+            string thread = group ? ChatInbox.GroupId : ChatInbox.DmId(beat.SpeakerId);
+            game.Inbox.Post(thread, beat.SpeakerId, beat.Text, true);
+            if (stage != Stage.Day)
+                eveningMessages.Add($"{(group ? "Team" : "DM")}  /  {Name(beat.SpeakerId)}: {beat.Text}");
+        }
     }
 
     // ---------- Day 1 → evening ----------
@@ -126,13 +170,9 @@ public sealed class PrototypeRun : MonoBehaviour
     private void EndDayOne()
     {
         if (stage != Stage.Day) return;
-        if (game.Running)
-        {
-            // F6: end the day early. Stop the session's clock the blunt way.
-            game.job.Finish();
-            game.enabled = false;
-        }
-        foreach (var body in game.bodies) body.Stop();
+        sunsetTime = Time.time;
+        if (game.job.State.IsComplete) Milestone(DayTwoContent.Milestones.JobDone);
+        game.EndDayOne();
         var missed = Quota.CheckAtSunset(Stash, Graph, Tuning);
         evening.Clear();
         evening.Add($"Sunset. Water {Stash.Count(Supply.Water)}/{Quota.Water} · Food {Stash.Count(Supply.Food)}/{Quota.Food} · " +
@@ -184,12 +224,7 @@ public sealed class PrototypeRun : MonoBehaviour
 
     private void StartDayThree()
     {
-        if (game.enabled && game.Running)
-        {
-            game.job.Finish();
-            game.enabled = false;
-            foreach (var b in game.bodies) b.Stop();
-        }
+        game.EndDayOne();
         Day = 3;
         Ledger.Day = 3;
         stage = Stage.DayThree;
@@ -248,6 +283,8 @@ public sealed class PrototypeRun : MonoBehaviour
         if (game.player) game.player.enabled = !on;
         if (on)
         {
+            StopAllCoroutines();
+            game.app.HideForEvening();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -283,6 +320,7 @@ public sealed class PrototypeRun : MonoBehaviour
             case Stage.Ending: DrawEnding(); break;
             case Stage.Receipt: DrawReceipt(); break;
         }
+        if (stage == Stage.DayOver || stage == Stage.Campfire) Lines(eveningMessages);
         GUILayout.EndScrollView();
         GUILayout.EndArea();
     }

@@ -18,6 +18,10 @@ public sealed class NpcBody : MonoBehaviour
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
     private Transform mark, facing;
+    private Transform lookTarget;
+    private Vector3 destinationPoint, returnPoint;
+    public bool Arrived { get; private set; }
+    public bool OnTrip => lookTarget;
     private UnityEngine.UI.Text caption;
     private string lastLabel, lastSpeech;
 
@@ -39,10 +43,34 @@ public sealed class NpcBody : MonoBehaviour
         mark = null;
         Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
     }
+
     public void Stop()
     {
         mark = null;
+        lookTarget = null;
+        Arrived = false;
         Set(NpcBehavior.Idle);
+    }
+
+    // Suspend movement without losing a follow order or a mid-trip crate assignment.
+    public void TravelTo(Vector3 point, Transform other)
+    {
+        game.job.Release(this);
+        WorkRate = 0;
+        if (!OnTrip) returnPoint = transform.position;
+        Arrived = false;
+        lookTarget = other;
+        destinationPoint = point;
+        Seek(point, agent.radius);
+    }
+
+    public void ResumeActivity()
+    {
+        lookTarget = null;
+        Arrived = false;
+        if (!agent.isOnNavMesh) return;
+        agent.ResetPath();
+        if (Behavior == NpcBehavior.Idle) Seek(returnPoint, agent.radius);
     }
 
     public void WalkTo(Transform destination, Transform lookAt)
@@ -68,7 +96,7 @@ public sealed class NpcBody : MonoBehaviour
     public void Respond(NpcReply reply, ChatLine heard)
     {
         if (heard != null && (!game.Intro || !game.Intro.Choosing)) Speak(heard.Text);
-        if (mark || game.Intro && game.job.Active) return;
+        if (mark || OnTrip || game.Intro && game.job.Active) return;
         var action = reply.Response.action_type;
         var next = NpcBehaviorRules.FromActionType(action, Behavior, game.job.Active);
         if (action == null) return;
@@ -94,7 +122,7 @@ public sealed class NpcBody : MonoBehaviour
         game.job.Release(this);
         WorkRate = 0;
         Behavior = next;
-        if (agent.isOnNavMesh) agent.ResetPath();
+        if (!OnTrip && agent.isOnNavMesh) agent.ResetPath();
         if (next == NpcBehavior.Avoid) retreat = Away(target, game.Rules.AvoidDistance);
     }
 
@@ -135,6 +163,15 @@ public sealed class NpcBody : MonoBehaviour
     private void Update()
     {
         if (!game.Running || !agent.isOnNavMesh) return;
+        if (OnTrip)
+        {
+            Arrived = Vector3.Distance(transform.position, destinationPoint) <= game.Rules.PushTolerance;
+            if (Arrived) Face(lookTarget);
+            else if (!agent.pathPending && !agent.hasPath) Seek(destinationPoint, agent.radius);
+            model.localRotation = Quaternion.identity;
+            label.text = definition.displayName;
+            return;
+        }
         if (mark)
         {
             if (!agent.pathPending && agent.remainingDistance <= game.Intro.tuning.SeatTolerance)

@@ -40,10 +40,11 @@ public sealed class GreyboxTestHud : MonoBehaviour
 
     private void Start()
     {
-        standIns = FindObjectsByType<GreyboxStandIn>(FindObjectsSortMode.None);
-        talks = FindObjectsByType<GreyboxTalkSpot>(FindObjectsSortMode.None).OrderBy(t => t.talkId).ToArray();
+        standIns = FindObjectsByType<GreyboxStandIn>(FindObjectsInactive.Include);
+        talks = FindObjectsByType<GreyboxTalkSpot>().OrderBy(t => t.talkId).ToArray();
         occluders = LayerMask.GetMask("Occluder");
         if (player) walker = player.GetComponent<GreyboxWalker>();
+        showPanel = walker; // Gameplay has its own HUD. F3 still opens the level readout.
     }
 
     private void Update()

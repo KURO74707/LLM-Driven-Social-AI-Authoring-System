@@ -23,6 +23,7 @@ public sealed partial class CompanyApp : MonoBehaviour
     private string target;
     private float hideAt;
     private readonly List<string> pings = new();
+    private readonly Queue<string> queuedToasts = new();
     private Font font;
     internal static readonly Color Ink = Hex("3D3E2B"), Mint = Hex("A2B562"), Slate = Hex("595A3D"), Paper = Hex("CAD6AA"), Rust = Hex("9A5A3C");
     private static Color Hex(string code) { ColorUtility.TryParseHtmlString("#" + code, out var c); return c; }
@@ -147,11 +148,14 @@ public sealed partial class CompanyApp : MonoBehaviour
         Label(keys, "WASD Move    Enter Talk    Tab Phone    F1 Graph", 12, 0, 386, 46, 16);
         keys.gameObject.SetActive(false);
         hud.gameObject.SetActive(false);
+        if (game.player.spots.Length > 0) BuildQuota();
         game.Chat.Build(game, canvas.GetComponent<RectTransform>());
         BuildPhone();
         BuildChats();
         if (game.Intro) BuildArrival();
-        game.inventory.Added += c => Notify(c.RevealsPlayerSecret ? notices.secret : "Collected  /  " + c.DisplayName);
+        game.inventory.Added += c => Notify(c.Id == Evidence.CutRope && quotaRun
+            ? "This rope didn't snap. It's been cut halfway through."
+            : c.RevealsPlayerSecret ? notices.secret : "Collected  /  " + c.DisplayName);
         CursorMode(true);
         DayHandoff.Receive(game);
     }
@@ -169,7 +173,14 @@ public sealed partial class CompanyApp : MonoBehaviour
         description = Label(evidence, "", 0, 85, 482, 250, 22);
         description.alignment = TextAnchor.UpperLeft;
         alerts = Box(phone, "Notifications", 22, 144, 482, 540);
+        alerts.gameObject.AddComponent<RectMask2D>();
+        var alertScroll = alerts.gameObject.AddComponent<ScrollRect>();
+        alertScroll.viewport = alerts;
+        alertScroll.horizontal = false;
+        alertScroll.movementType = ScrollRect.MovementType.Clamped;
         notifications = Label(alerts, "", 0, 0, 482, 540);
+        notifications.raycastTarget = true;
+        alertScroll.content = notifications.rectTransform;
         notifications.alignment = TextAnchor.UpperLeft;
         composer = Box(phone, "Compose", 22, 525, 482, 210);
         recipient = Button(composer, "", 0, 0, 352, Cycle);
@@ -265,10 +276,17 @@ public sealed partial class CompanyApp : MonoBehaviour
         prompt.text = value;
         prompt.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(value));
     }
-    public void Notify(string value)
+    public void Notify(string value, bool defer = false)
     {
         pings.Add(value);
         notifications.text = string.Join("\n\n", pings);
+        notifications.rectTransform.sizeDelta = new Vector2(482, Mathf.Max(540, notifications.preferredHeight + 8));
+        if (defer && Time.time < hideAt) queuedToasts.Enqueue(value);
+        else ShowToast(value);
+    }
+
+    private void ShowToast(string value)
+    {
         toast.transform.parent.gameObject.SetActive(true);
         toast.text = value;
         hideAt = Time.time + game.Rules.SpeechSeconds;
@@ -278,6 +296,7 @@ public sealed partial class CompanyApp : MonoBehaviour
     {
         if (!game.Running) { start.interactable = DayOneRules.ValidName(nameField.text); return; }
         if (game.Intro) UpdateArrival();
+        if (Time.time >= hideAt && queuedToasts.Count > 0) ShowToast(queuedToasts.Dequeue());
         // The first scheduled reminder is due at zero. Let Greg's pinned toast finish first.
         if (!game.Intro && Time.time > hideAt && ping < notices.schedule.Length && notices.schedule[ping].seconds <= game.Seconds)
             Notify(notices.schedule[ping++].message);
@@ -303,6 +322,7 @@ public sealed partial class CompanyApp : MonoBehaviour
         phone.gameObject.SetActive(!IsOpen);
         CursorMode(IsOpen || game.Intro && game.Intro.Choosing);
         if (game.Intro) turnsPanel.gameObject.SetActive(game.Intro.Choosing && !IsOpen);
+        if (quotaPanel) quotaPanel.gameObject.SetActive(!IsOpen);
         if (IsOpen)
         {
             if (game.Intro) game.Intro.Opened();
@@ -317,13 +337,30 @@ public sealed partial class CompanyApp : MonoBehaviour
         keys.gameObject.SetActive(true);
         CursorMode(false);
         Page(0);
-        if (!game.Intro) Notify("PINNED   /   Greg    " + notices.opening.Replace("[Name]", game.PlayerName));
+        if (!game.Intro)
+        {
+            Notify("PINNED   /   Greg    " + notices.opening.Replace("[Name]", game.PlayerName));
+            if (quotaRun)
+            {
+                // Day 1 starts after Greg's death. Skip the old welcome/hydration ping.
+                while (ping < notices.schedule.Length && notices.schedule[ping].seconds == 0) ping++;
+                var q = quotaRun.Quota;
+                Notify($"Today's KPIs: Water {q.Water} · Food {q.Food} · Firewood {q.Firewood} · Materials {q.Materials} (rope at the lookout)");
+            }
+        }
     }
+
+    public void HideForEvening() => screen.parent.gameObject.SetActive(false);
 
     public void End()
     {
         if (IsOpen) Toggle();
         CursorMode(true);
+        if (quotaRun)
+        {
+            HideForEvening();
+            return;
+        }
         hud.gameObject.SetActive(false);
         keys.gameObject.SetActive(false);
         Prompt("");
