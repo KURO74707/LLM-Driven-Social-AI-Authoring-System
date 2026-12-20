@@ -303,7 +303,6 @@ public sealed partial class CompanyApp : MonoBehaviour
         if (Time.time > hideAt) toast.transform.parent.gameObject.SetActive(false);
         if (IsOpen) Refresh();
         if (game.Intro) return;
-        if (quotaRun) RefreshQuota();
         var job = game.job;
         int time = Mathf.CeilToInt(game.Left);
         timer.text = $"HIGH TIDE   {time/60:00}:{time%60:00}      CRATE   {job.State.Progress:P0}\n" +
@@ -357,6 +356,11 @@ public sealed partial class CompanyApp : MonoBehaviour
     {
         if (IsOpen) Toggle();
         CursorMode(true);
+        if (quotaRun)
+        {
+            HideForEvening();
+            return;
+        }
         hud.gameObject.SetActive(false);
         keys.gameObject.SetActive(false);
         Prompt("");

@@ -144,7 +144,8 @@ public sealed class PrototypeRun : MonoBehaviour
 
     private void TickPhone()
     {
-        if (game.job.Active) Milestone(DayTwoContent.Milestones.JobStarted);
+        if (game.job.Active && !Reached(DayTwoContent.Milestones.JobStarted))
+            Milestone(DayTwoContent.Milestones.JobStarted);
         // Completing the haul stops the tide clock immediately. Keep the delayed texts readable
         // on the sunset and campfire cards, without starting any more daytime reminders.
         float now = game.Seconds + (stage == Stage.Day ? 0 : Time.time - sunsetTime);
@@ -171,13 +172,7 @@ public sealed class PrototypeRun : MonoBehaviour
         if (stage != Stage.Day) return;
         sunsetTime = Time.time;
         if (game.job.State.IsComplete) Milestone(DayTwoContent.Milestones.JobDone);
-        if (game.Running)
-        {
-            // F6: end the day early. Stop the session's clock the blunt way.
-            game.job.Finish();
-            game.enabled = false;
-        }
-        foreach (var body in game.bodies) body.Stop();
+        game.EndDayOne();
         var missed = Quota.CheckAtSunset(Stash, Graph, Tuning);
         evening.Clear();
         evening.Add($"Sunset. Water {Stash.Count(Supply.Water)}/{Quota.Water} · Food {Stash.Count(Supply.Food)}/{Quota.Food} · " +
@@ -229,12 +224,7 @@ public sealed class PrototypeRun : MonoBehaviour
 
     private void StartDayThree()
     {
-        if (game.enabled && game.Running)
-        {
-            game.job.Finish();
-            game.enabled = false;
-            foreach (var b in game.bodies) b.Stop();
-        }
+        game.EndDayOne();
         Day = 3;
         Ledger.Day = 3;
         stage = Stage.DayThree;

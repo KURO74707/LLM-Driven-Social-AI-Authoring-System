@@ -118,7 +118,7 @@ public sealed class PlayerController : MonoBehaviour
         else if (spot)
         {
             held = map["Interact"].IsPressed() ? held + Time.deltaTime : 0;
-            if (held >= Rules.ForageSeconds)
+            if (held > 0 && held >= Rules.ForageSeconds)
             {
                 spot.Gather(game, run);
                 held = 0;

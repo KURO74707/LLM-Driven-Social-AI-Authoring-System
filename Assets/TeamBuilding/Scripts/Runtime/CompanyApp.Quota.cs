@@ -36,7 +36,7 @@ public sealed partial class CompanyApp
         RefreshQuota();
     }
 
-    private void RefreshQuota()
+    public void RefreshQuota()
     {
         foreach (var (supply, label) in counters)
         {
