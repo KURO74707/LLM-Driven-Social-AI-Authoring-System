@@ -38,19 +38,19 @@ internal sealed class DayOneTalks
         // Allow walking time so players arriving at 45 s can catch the spring conversation.
         float Travel(NpcBody body) => Vector3.Distance(body.transform.position, centre) / body.agent.speed;
         while (game.Seconds + Mathf.Max(Travel(a), Travel(b)) < due) yield return null;
-        while (a.Meeting || b.Meeting || !a.agent.isOnNavMesh || !b.agent.isOnNavMesh)
+        while (a.OnTrip || b.OnTrip || !a.agent.isOnNavMesh || !b.agent.isOnNavMesh)
         {
             if (game.Seconds >= deadline) yield break;
             yield return null;
         }
 
         var side = Vector3.right * (a.agent.radius + b.agent.radius);
-        a.Meet(centre - side, b.transform);
-        b.Meet(centre + side, a.transform);
-        while (game.Seconds < deadline && (game.Seconds < due || !a.AtMeeting || !b.AtMeeting))
+        a.TravelTo(centre - side, b.transform);
+        b.TravelTo(centre + side, a.transform);
+        while (game.Seconds < deadline && (game.Seconds < due || !a.Arrived || !b.Arrived))
             yield return null;
 
-        if (a.AtMeeting && b.AtMeeting)
+        if (a.Arrived && b.Arrived)
         {
             for (int i = 0; i < talk.Lines.Count; i++)
             {
@@ -60,8 +60,8 @@ internal sealed class DayOneTalks
                 yield return new WaitForSeconds(Tuning.ConversationLineSeconds);
             }
         }
-        a.LeaveMeeting();
-        b.LeaveMeeting();
+        a.ResumeActivity();
+        b.ResumeActivity();
     }
 
     private void Speak(NpcConversation talk, int index, NpcBody speaker, NpcBody listener)

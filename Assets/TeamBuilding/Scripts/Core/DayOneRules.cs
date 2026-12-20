@@ -18,6 +18,7 @@ namespace TeamBuilding.Social
         public float ConversationTurnSeconds = .3f;
         public float ForageSeconds = 1.5f;
         public float TalkWaitSeconds = 30f;
+        public float RopeFetchSeconds = 240f;
         public float PickupRange = 2, JobStartRange = 5, PushTolerance = .85f, KeepAwayFromCrate = 3;
         public int RequiredBodies = 2;
         public float HaulSeconds = 90;

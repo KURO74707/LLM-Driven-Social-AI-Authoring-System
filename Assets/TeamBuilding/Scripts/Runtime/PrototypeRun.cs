@@ -106,7 +106,11 @@ public sealed class PrototypeRun : MonoBehaviour
         Ledger.RecordEvent(e, changes, game.director.Graph.PlayerId);
     }
 
-    private void OnClue(ClueInfo clue) => Ledger.RecordClue(clue, TeamBuildingCast.PlayerId);
+    private void OnClue(ClueInfo clue)
+    {
+        Ledger.RecordClue(clue, TeamBuildingCast.PlayerId);
+        if (stage == Stage.Day && clue.Id == Evidence.CutRope) Milestone(IslandTalkContent.RopeFound);
+    }
 
     private void Update()
     {
@@ -116,7 +120,12 @@ public sealed class PrototypeRun : MonoBehaviour
             begun = true;
             Ledger.Begin(Graph, 1);
             Stash.NewDay();
-            if (game.player.spots.Length > 0) new DayOneTalks(game, this).Begin();
+            if (game.player.spots.Length > 0)
+            {
+                new DayOneTalks(game, this).Begin();
+                var rope = game.player.spots.Single(s => s.Spot.ClueId == Evidence.CutRope);
+                StartCoroutine(rope.FetchRope(game, this));
+            }
         }
 
         var keys = Keyboard.current;

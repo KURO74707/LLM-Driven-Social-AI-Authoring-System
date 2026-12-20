@@ -282,7 +282,8 @@ public static class IslandGreyboxBuilder
             var side = Vector3.Cross(Vector3.up, forward);
             StandIn(talk.id, talk.a, spot.transform.position - side * .7f, forward, overlays.transform);
             StandIn(talk.id, talk.b, spot.transform.position + side * .7f, forward, overlays.transform);
-            Label($"{talk.label}\n{talk.a} + {talk.b}", spot.transform.position + Vector3.up * 3.2f, .8f);
+            Label($"{talk.label}\n{talk.a} + {talk.b}", spot.transform.position + Vector3.up * 3.2f, .8f)
+                .SetParent(overlays.transform, true);
 
             Ring($"{talk.id} clear 8 m", rings, spot.transform.position, 8, "Ring");
             Ring($"{talk.id} muffled 14 m", rings, spot.transform.position, 14, "RingFar");
@@ -475,8 +476,10 @@ public static class IslandGreyboxBuilder
         rig.session.pixelArt = false;   // keep the Gridbox colours readable
         rig.session.player.spots = root.GetComponentsInChildren<ForageSpotMarker>();
         var rope = rig.session.pickups.Single(p => p.clue.id == Evidence.CutRope);
-        rig.session.player.spots.Single(s => s.name == "lookout_rope").clue = rope.clue;
-        rig.session.pickups = rig.session.pickups.Where(p => p != rope).ToArray();
+        // Reuse the original prop only if Morgan actually brings the rope back to camp.
+        rig.session.player.spots.Single(s => s.name == "lookout_rope").campPickup = rope;
+        rope.transform.position = new Vector3(-3, .12f, 6);
+        Label("Camp supplies (rope)", rope.transform.position + Vector3.up, .45f).SetParent(rope.transform, true);
         rope.gameObject.SetActive(false);
         EditorUtility.SetDirty(rig.session);
         foreach (var light in rig.roots.SelectMany(r => r.GetComponentsInChildren<Light>(true)))
@@ -639,7 +642,7 @@ public static class IslandGreyboxBuilder
         }
     }
 
-    private static void Label(string text, Vector3 at, float size)
+    private static Transform Label(string text, Vector3 at, float size)
     {
         var go = new GameObject($"Label: {text.Split('\n')[0]}");
         go.transform.SetParent(root.Find("Labels") ?? Group("Labels"), false);
@@ -654,6 +657,7 @@ public static class IslandGreyboxBuilder
         mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         go.GetComponent<MeshRenderer>().sharedMaterial = mesh.font.material;
         go.AddComponent<GreyboxLabel>();
+        return go.transform;
     }
 
     // ---------------------------------------------------------------- geometry
