@@ -1,8 +1,8 @@
 # Survival, overheard talks and private talks
 
-**Owner:** Codex (Core + Unity) · **Spec and review:** Claude · **Playtest:** Emily
-**Status:** written Dec 18, 2026. **Not started. Don't begin until Emily says go.**
-**Branch:** `codex/survival-and-talk`, from `claude/project-thread-kwdbm6`. PR into that branch.
+**Owner:** Claude (Core + tests, done) · Codex (Unity side) · **Spec and review:** Claude · **Playtest:** Emily
+**Status:** approved by Emily Dec 20, 2026. **Core is done** (PR from `claude/project-thread-rshts6`): `Survival.cs`, `OverheardTalk.cs`, `PrivateTalk.cs`, new `SocialTuning` fields, 19 tests in `SurvivalAndTalkTests.cs`. Codex builds the Unity side.
+**Branch:** `codex/survival-and-talk`, from `claude/project-thread-kwdbm6` after the Core PR merges. PR into that branch.
 **Read first:** `AGENTS.md`, `specs/proximity-chat.md`, `specs/phase-3-day2.md`.
 
 ## Why
@@ -14,18 +14,20 @@ Emily, Dec 17-18: the island stays, but the game needs more action and more "rea
 3. **A reason to investigate:** the player stumbles on something wrong while doing survival work (the rope).
 4. **Talking like the real world:** speaking out loud is heard by everyone nearby (already built). New: you can **pull someone aside** to talk privately, or **DM** them. Others may notice. If you keep pulling the same person aside, the rest get suspicious. A partner who doesn't trust you may **pass on** what you said.
 
-Normal Core rules still apply: no `UnityEngine` in Core, EditMode tests for every new rule, all numbers in `SocialTuning`, all authored text in assets. Code decides consequences; the LLM only phrases.
+Normal rules apply: all numbers in `SocialTuning`, all authored text in assets, Core stays pure C#. Code decides consequences; the LLM only phrases. **The Core APIs below exist and are tested; use them, don't rewrite them.** If you need a Core change, make it with a test and list it under Spec questions.
 
 ## Overview
 
-| Part | New Core | Used on |
+| Part | Core (done) | Used on |
 | --- | --- | --- |
 | A. Survival loop | `Supply`, `ForageSpot`, `SupplyStash`, `DailyQuota`, `Rationing` | Day 1-3 daytime, every campfire |
 | B. Overheard NPC talks | `NpcConversation`, `ConversationLine`, `Candor`, `OverheardLog` | Day 1-3 |
 | C. Private talks and leaks | `PullAside`, `PrivateTalk`, `PrivateTalkLog`, `LeakReport` | Day 1-3, every campfire |
 | D. The hook | content only (Day 1 beats) | Day 1 |
 
-Suggested order: **C, then B, then A, then D.** C and B build on the chat box and matter on every day. A is the most new content.
+Suggested order for the Unity side: **C, then B, then A, then D.** C and B build on the chat box and matter on every day. A is the most new content.
+
+Runtime also needs: `SupplyStash` and `PrivateTalkLog` and `OverheardLog` in `RunState` (they carry between days), and the stash counts on the HUD next to the quota.
 
 ---
 
@@ -68,11 +70,12 @@ Record each "not fed" and "starved on purpose" in the `RunLedger` as an NPC-faci
 public enum Supply { Food, Water, Materials }
 public sealed class ForageSpot { Id, Supply, Yield, Noun, OwnerId?, ClueId?; bool IsPrivate; SocialEvent ToSearchEvent(seq, actorId, witnesses) /* null if not private */ }
 public sealed class SupplyStash { Count(Supply); Remaining(spot); bool Gather(spot, actorId, day); Add(supply, n, actorId, day); bool TryTake(supply, n); int BroughtBy(actorId, day); NewDay() }
-public sealed class DailyQuota { Food, Water, Materials; IReadOnlyList<Supply> CheckAtSunset(stash, graph, tuning) /* applies the misses */ }
-public static class Rationing { IReadOnlyList<RationResult> Serve(graph, stash, presentNpcIds, chosenNpcIds, playerEats, tuning); int Rations(stash) }
+public sealed class DailyQuota { Food, Water, Materials; int Target(Supply); IReadOnlyList<Supply> CheckAtSunset(stash, graph, tuning) /* applies the misses */ }
+public sealed class RationResult { NpcId, Fed, OnPurpose, Applied }
+public static class Rationing { IReadOnlyList<RationResult> Serve(graph, stash, presentNpcIds, chosenNpcIds, playerEats, tuning) /* applies */; int Rations(stash) }
 ```
 
-### Tests (EditMode, `SurvivalTests`)
+### Tests (done, `SurvivalTests`)
 
 1. Gathering stops at the spot's yield and refills after `NewDay`.
 2. `BroughtBy` counts per actor and per day.
@@ -117,13 +120,14 @@ public sealed class NpcConversation { Id, Day, SpeakerIds[2], SpotId, AfterMiles
 public static class Candor { bool SpeaksFreely(SocialGraph g, string speakerId, bool seesPlayer, float distanceToPlayer, SocialTuning t) }
 public enum OverheardOutcome { Missed, Covered, Partial, Heard }
 public sealed class OverheardLog {
+    void Schedule(NpcConversation c)   // call when the day loads, so talks the player never came near count as missed
     FactReveal Record(NpcConversation c, int lineIndex, Audibility heard, bool covered, SocialGraph g) // returns the fact if one unlocked
     OverheardOutcome Outcome(string conversationId)
     IReadOnlyList<NpcConversation> Missed(int day)
 }
 ```
 
-### Tests (`OverheardTests`)
+### Tests (done, `OverheardTests`)
 
 1. A speaker who sees the player within `CandorNoticeRadius` with low Trust doesn't speak freely; with high Trust, or not seeing the player, they do.
 2. A fact line heard clearly and uncovered marks the fact revealed; muffled or covered doesn't.
@@ -177,8 +181,11 @@ public sealed class OverheardLog {
 public enum PullAsideAnswer { Refuses, Willing, Compelled }
 public static class PullAside { PullAsideAnswer Answer(RelationshipValues towardPlayer, SocialTuning t) }
 public enum PrivateChannel { InPerson, Dm }
-public sealed class PrivateTalk { Id, PartnerId, Day, Channel; IReadOnlyList<string> PlayerLines; IReadOnlyList<string> ShownClueIds; bool Ended; bool WillLeak; AddPlayerLine(text); AddShownClue(clue) }
+public sealed class PrivateTalk { Id, PartnerId, Day, Channel; PlayerLines; ShownClueIds; Ended; WillLeak; Leaked; AddPlayerLine(text); AddShownClue(clueId) }
+public sealed class SuspicionReport { ObserverId, PartnerId, Sightings }
+public sealed class LeakReport { TalkId, TellerId, ListenerIds, ListenerNamed, Quote, ToGroupChat, SpreadClueIds }
 public sealed class PrivateTalkLog {
+    IReadOnlyList<PrivateTalk> Talks
     PrivateTalk Begin(string partnerId, int day, PrivateChannel channel)
     void End(PrivateTalk talk, SocialGraph g, SocialTuning t)                         // decides WillLeak
     IReadOnlyList<SuspicionReport> RecordSeen(PrivateTalk talk, IEnumerable<string> observerIds, SocialGraph g, SocialTuning t) // applies
@@ -188,9 +195,11 @@ public sealed class PrivateTalkLog {
 }
 ```
 
-Naming detection: a player line names an NPC if it contains their `DisplayName` or id as a whole word, case-insensitive.
+Naming detection (`PrivateTalkLog.Names`): a player line names an NPC if it contains their `DisplayName` or id as a whole word, case-insensitive.
 
-### Tests (`PrivateTalkTests`)
+DMs: open one `PrivateTalk` (channel `Dm`) per NPC per day the first time the player DMs them; add each player DM with `AddPlayerLine`; call `Screenshot` after every player DM; `End` all of the day's DM talks at sunset.
+
+### Tests (done, `PrivateTalkTests`)
 
 1. `PullAside.Answer` gives Willing, Compelled or Refuses at the thresholds.
 2. The first sighting does nothing; reaching the threshold applies to the observer (toward the player and toward the partner); a different partner has its own count.
@@ -239,10 +248,10 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 
 ## Changes to existing specs
 
-- **`phase-3-day2.md`:** the SOS sign job stays as the day's group job. Add a forage phase before it: the morning quota, NPCs sent to spots, and talks `t2_*`. Alex's snack stash becomes a private forage spot (food) that also holds C3. The Day 2 campfire adds dinner (`Rationing`) before the debrief and leaks after gossip.
+- **`phase-3-day2.md`:** updated Dec 20 (see its "Survival and talk" section).
 - **Day 3 (`phase-3-day3.md`, not written yet):** the receipt adds "Talks you missed", "Who you fed", and "Leaks". The vote can use who was starved (Anger) as usual through the values. No new rules.
 - **`proximity-chat.md`:** its "Out of scope" list (NPC-to-NPC talks, whispering) is now covered by this spec.
-- **Design doc:** update the core loop, the player actions (add pull aside, gather, ration) and Day 1's hook once this is approved.
+- **Design doc:** updated Dec 20 (core loop, player actions, days table, C1 hook, new sections Survival, NPC talks you can overhear, Private talks and leaks).
 
 ## Acceptance (manual, run once in the Editor)
 
@@ -255,7 +264,7 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 7. Make Morgan's Anger 90, then DM Morgan: Morgan posts it to the group chat.
 8. At dinner, leave Morgan out with rations to spare: Morgan's Fear and Anger rise, and the others gain a little Fear. Skip your own ration while short: everyone gains Respect.
 9. Miss the water quota: every NPC loses Respect at sunset.
-10. All EditMode tests pass, including the new `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`. Zero Console errors.
+10. All EditMode tests pass (105 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
 
 ## PR checklist
 

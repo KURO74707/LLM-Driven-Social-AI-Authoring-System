@@ -87,6 +87,38 @@ namespace TeamBuilding.Social
         public float GossipMinChange = 6f;          // only acts that moved the witness at least this much (largest single value) get retold
         public int GossipMaxPerListener = 2;        // each NPC hears at most this many stories per evening
 
+        // Survival (shared stash, daily quota, dinner)
+        public float QuotaMissRespect = 5f;             // per missed supply at sunset, every NPC toward the player
+        public float QuotaMissAnger = 3f;
+        public float RationFedTrust = 3f;
+        public float RationSkippedTrust = 10f;
+        public float RationSkippedAnger = 15f;
+        public float RationDeliberateFear = 10f;        // left out while a ration was still left over
+        public float RationWitnessFear = 4f;            // every other NPC at the fire, per person starved on purpose
+        public float RationLeaderSacrificeRespect = 8f; // the player skips their own ration while someone is short
+        public float NpcForageSeconds = 20f;            // an NPC gathers one unit this often while working
+
+        // NPC-to-NPC talks the player can overhear
+        public float ConversationLineSeconds = 3f;
+        public float CandorNoticeRadius = 10f;          // a speaker who sees the player this close...
+        public float CandorMinTrust = 60f;              // ...switches to cover lines unless they trust the player this much
+
+        // Private talks (pull aside, DMs) and leaks
+        public float PullAsideMinTrust = 45f;
+        public float PullAsideMinRespect = 55f;
+        public float PullAsideMinFear = 50f;            // comes along, but nervous
+        public float WhisperRadius = 3f;                // private lines are heard only this close
+        public float PrivateTalkMinDistance = 12f;      // from everyone else before the talk counts as private
+        public int PrivateTalkMaxLines = 4;
+        public int PrivateSuspicionThreshold = 2;       // sightings of the player alone with the same partner
+        public float PrivateSuspicionTrust = 6f;        // observer toward the player, per sighting from the threshold on
+        public float PrivateSuspicionAnger = 4f;
+        public float PrivateSuspicionPartnerTrust = 5f; // observer toward the partner
+        public float LeakMaxTrust = 35f;                // a partner below this Trust in the player passes it on...
+        public float LeakMinAnger = 70f;                // ...or one at least this angry
+        public float LeakToGroupMinAnger = 85f;         // a DM partner this angry posts it to the group chat
+        public float LeakTrust = 8f;                    // listener's Trust lost toward the player; doubled if they were named
+
         // Player input
         public int MaxWordsPerLine = 15;
         public int MaxResponders = 2;

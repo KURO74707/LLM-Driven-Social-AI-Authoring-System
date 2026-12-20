@@ -2,7 +2,8 @@
 
 **Owner:** Codex (implementation) · **Spec and review:** Claude · **Playtest:** Emily
 **Branch:** `codex/phase-3-day2`, from `claude/project-thread-kwdbm6` after PRs #4 and #7 are merged. PR into that same branch.
-**Target:** PR open by **Wed Dec 16**, merged Dec 18. Emily playtests it on Dec 17 for ~20 minutes, so the skip-to-day menu (deliverable 7) is not optional.
+**Target:** not started as of Dec 20. Build this first, then [survival-and-private-talk.md](survival-and-private-talk.md) on top of it. Emily playtests Day 2 with the skip-to-day menu, so deliverable 7 is not optional.
+**Updated Dec 20:** Emily approved the survival loop, overheard NPC talks and private talks. See **Survival and talk** below for what this phase must leave room for.
 **Plan:** `Documentation/TeamBuilding/plan-to-dec19.md`. Day 3, the vote and endings come next in `phase-3-day3.md`.
 
 ## Goal
@@ -14,10 +15,11 @@ After the Day 1 end card the player sits at an **evening campfire** (gossip spre
 - Day 2 opener: Sam posts "i saw morgan's hand" in the group chat and Morgan snaps (provisional, keep it data-driven).
 - The ending is a "fact receipt" recap (what really happened, what the player did, what NPCs did, how the player moved each NPC). Day 3 renders it; **this phase must start recording it from Day 1**.
 - From Day 1 onward, **everything carries between days**: values, facts revealed, evidence shown, inventory, the player's secret, the ledger and the gossip log. (Only Day 0 → Day 1 is the light ±15 carry-over.)
+- (Dec 18-20) The island gets a light survival loop, NPC-to-NPC talks the player can overhear, and private talks with leaks. Spec: `survival-and-private-talk.md`.
 
 ## Out of scope
 
-Day 3, boat, vote, endings, receipt UI (next spec). Jordan. Giving food, favors, "log a concern". Real-time NPC-to-NPC chatter while the player walks around. Audio, cutscenes, save/load.
+Day 3, boat, vote, endings, receipt UI (next spec). Jordan. Giving food, favors, "log a concern". Audio, cutscenes, save/load. Survival, overheard talks and private talks are built in the next PR (`survival-and-private-talk.md`), but this phase leaves room for them (below).
 
 ## What already exists in Core (use it; don't rewrite)
 
@@ -118,6 +120,16 @@ Emily tests Day 2 without replaying Day 0-1.
 ### 8. End of Day 2
 
 End card as Day 1 (sign finished or not, clues found, one body-language line per NPC), then the evening campfire (deliverable 2), then sleep → Day 3. Until Day 3 exists, sleeping shows "Day 3: coming soon" and returns to the title.
+
+## Survival and talk: leave room for them (Dec 20)
+
+Don't build these here; build them in the `survival-and-private-talk.md` PR. Do set this phase up so that PR is small:
+
+- **`RunState`** also holds a `SupplyStash`, a `PrivateTalkLog` and an `OverheardLog` (create them now; nothing uses them yet).
+- **Day 2 layout** reserves forage spots and talk spots: a spring (water) and tide pools (food) along the beach, a coconut grove (food) at the forest edge, driftwood (materials) by the log path. Each spot gets an empty marker GameObject with its id. Each has cover nearby (rock, tree or tent) within 6-10 m, so the player can sneak close enough to overhear.
+- **Alex's snack stash** stays a `SearchSpot` here. In the next PR it becomes a private `ForageSpot` (food) that still holds C3.
+- **Campfire order** (`CampfireEvening`): sit down → *(next PR: dinner panel, `Rationing.Serve`)* → `Campfire.RunEvening` → *(next PR: `PrivateTalkLog.SpreadLeaks`)* → opener → debrief → sleep. Keep it as a list of steps, so the next PR can insert into it.
+- **Day 2 morning:** after `d2_brief`, the next PR adds the quota notification and sends NPCs to forage spots before the SOS job. Keep the job start trigger as it is (first carry, or a line near the pile).
 
 ## Acceptance
 
