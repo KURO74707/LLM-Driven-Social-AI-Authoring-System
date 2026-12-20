@@ -147,11 +147,14 @@ public sealed partial class CompanyApp : MonoBehaviour
         Label(keys, "WASD Move    Enter Talk    Tab Phone    F1 Graph", 12, 0, 386, 46, 16);
         keys.gameObject.SetActive(false);
         hud.gameObject.SetActive(false);
+        if (game.player.spots.Length > 0) BuildQuota();
         game.Chat.Build(game, canvas.GetComponent<RectTransform>());
         BuildPhone();
         BuildChats();
         if (game.Intro) BuildArrival();
-        game.inventory.Added += c => Notify(c.RevealsPlayerSecret ? notices.secret : "Collected  /  " + c.DisplayName);
+        game.inventory.Added += c => Notify(c.Id == Evidence.CutRope && quotaRun
+            ? "This rope didn't snap. It's been cut halfway through."
+            : c.RevealsPlayerSecret ? notices.secret : "Collected  /  " + c.DisplayName);
         CursorMode(true);
         DayHandoff.Receive(game);
     }
@@ -284,6 +287,7 @@ public sealed partial class CompanyApp : MonoBehaviour
         if (Time.time > hideAt) toast.transform.parent.gameObject.SetActive(false);
         if (IsOpen) Refresh();
         if (game.Intro) return;
+        if (quotaRun) RefreshQuota();
         var job = game.job;
         int time = Mathf.CeilToInt(game.Left);
         timer.text = $"HIGH TIDE   {time/60:00}:{time%60:00}      CRATE   {job.State.Progress:P0}\n" +
@@ -317,8 +321,18 @@ public sealed partial class CompanyApp : MonoBehaviour
         keys.gameObject.SetActive(true);
         CursorMode(false);
         Page(0);
-        if (!game.Intro) Notify("PINNED   /   Greg    " + notices.opening.Replace("[Name]", game.PlayerName));
+        if (!game.Intro)
+        {
+            Notify("PINNED   /   Greg    " + notices.opening.Replace("[Name]", game.PlayerName));
+            if (quotaRun)
+            {
+                var q = quotaRun.Quota;
+                Notify($"Today's KPIs: Water {q.Water} · Food {q.Food} · Firewood {q.Firewood} · Materials {q.Materials} (rope at the lookout)");
+            }
+        }
     }
+
+    public void HideForEvening() => screen.parent.gameObject.SetActive(false);
 
     public void End()
     {

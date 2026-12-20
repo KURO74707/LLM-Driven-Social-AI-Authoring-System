@@ -16,6 +16,7 @@ namespace TeamBuilding.Social
         public float ShoveReach = 1.5f, ShoveDistance = 1.5f, StumbleSeconds = .3f;
         public float FaceRange = 4, AvoidDistance = 6, SpeechSeconds = 4;
         public float ConversationTurnSeconds = .3f;
+        public float ForageSeconds = 1.5f;
         public float PickupRange = 2, JobStartRange = 5, PushTolerance = .85f, KeepAwayFromCrate = 3;
         public int RequiredBodies = 2;
         public float HaulSeconds = 90;

@@ -4,6 +4,12 @@ using TeamBuilding.Social;
 public class DayOneTests
 {
     [Test]
+    public void ForageHoldDefaultsToOneAndAHalfSeconds()
+    {
+        Assert.That(new IslandTuning().ForageSeconds, Is.EqualTo(1.5f));
+    }
+
+    [Test]
     public void DefaultCameraFitsTheShoulderRig()
     {
         var rules = new IslandTuning();

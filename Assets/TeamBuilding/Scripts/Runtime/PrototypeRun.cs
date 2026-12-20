@@ -49,7 +49,7 @@ public sealed class PrototypeRun : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Attach()
     {
-        foreach (var session in FindObjectsByType<GameSession>(FindObjectsSortMode.None))
+        foreach (var session in FindObjectsByType<GameSession>())
             if (!session.GetComponent<DayZeroDirector>() && !session.GetComponent<PrototypeRun>())
                 session.gameObject.AddComponent<PrototypeRun>();
     }
@@ -248,6 +248,7 @@ public sealed class PrototypeRun : MonoBehaviour
         if (game.player) game.player.enabled = !on;
         if (on)
         {
+            game.app.HideForEvening();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }

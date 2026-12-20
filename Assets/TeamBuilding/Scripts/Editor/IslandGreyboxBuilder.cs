@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using TeamBuilding.Social;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using Unity.AI.Navigation;
@@ -70,7 +71,7 @@ public static class IslandGreyboxBuilder
         withGame = game;
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Island grey box",
+        if (!Application.isBatchMode && File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Island grey box",
                 $"{ScenePath} already exists. Rebuild it from scratch?", "Rebuild", "Cancel")) return;
 
         occluderLayer = LayerMask.NameToLayer("Occluder");
@@ -300,10 +301,10 @@ public static class IslandGreyboxBuilder
         Forage(t, "tide_pools", "Tide pools (food)", new Vector3(-38, 0, -26), "Food");
         Forage(t, "wreck_debris", "Wreck debris (materials)", new Vector3(24, 0, -19), "Materials");
         Forage(t, "driftwood", "Driftwood (firewood)", new Vector3(-24.5f, 0, -16.5f), "Firewood");
-        Forage(t, "lookout_rope", "lookout_rope + C1 (materials)", new Vector3(2.5f, RidgeTop, 25), "Clue");
+        Forage(t, "lookout_rope", "Lookout rope (materials)", new Vector3(2.5f, RidgeTop, 25), "Materials", 1, false);
 
         // Layout v2: more sources per supply, spread so the morning split sends people far apart.
-        Forage(t, "rain_tarps", "Rain tarps (water, small)", new Vector3(10, 0, 11.5f), "Water");
+        Forage(t, "rain_tarps", "Rain tarps (water, small)", new Vector3(10, 0, 11.5f), "Water", 1);
         Box("Rain tarp", t, new Vector3(11.5f, 1.6f, 12), new Vector3(2.4f, .05f, 2), "Water", collider: false, yaw: 10);
         Forage(t, "jungle_stream", "Jungle stream (water)", new Vector3(-10, 0, 45), "Water");
         Strip("Stream 1", t, V(-20, 52), V(-12, 44), .05f, 2, "Water");
@@ -314,9 +315,9 @@ public static class IslandGreyboxBuilder
             Cylinder("Fruit tree", t, new Vector3(p.x, 0, p.y), .3f, 3, "Cover", occluder: true);
             Box("Fruit", t, new Vector3(p.x, 3.4f, p.y), new Vector3(1.8f, 1.2f, 1.8f), "Food", collider: false);
         }
-        Forage(t, "lagoon_fishing", "Lagoon fishing (food, 2 people)", new Vector3(50, 0, 5), "Food");
+        Forage(t, "lagoon_fishing", "Lagoon fishing (food, 2 people)", new Vector3(50, 0, 5), "Food", 0);
         Box("Fishing rock", t, new Vector3(52.5f, .4f, 5), new Vector3(2, .8f, 2), "Cover", occluder: true, yaw: 15);
-        Forage(t, "wreck_cans", "Wreck: canned food (food, finite)", new Vector3(41.5f, 0, -25), "Food");
+        Forage(t, "wreck_cans", "Wreck: canned food (food, finite)", new Vector3(41.5f, 0, -25), "Food", 4, false);
         Forage(t, "west_deadfall", "West deadfall (firewood)", new Vector3(-56, 0, 6), "Firewood");
         Forage(t, "jungle_deadfall", "Jungle deadfall (firewood)", new Vector3(28, 0, 51), "Firewood");
         for (int i = 0; i < 3; i++)
@@ -472,6 +473,11 @@ public static class IslandGreyboxBuilder
             job.tide.position = new Vector3(job.tide.position.x, shore + .03f, job.tide.position.z);
 
         rig.session.pixelArt = false;   // keep the Gridbox colours readable
+        rig.session.player.spots = root.GetComponentsInChildren<ForageSpotMarker>();
+        var rope = rig.session.pickups.Single(p => p.clue.id == Evidence.CutRope);
+        rig.session.player.spots.Single(s => s.name == "lookout_rope").clue = rope.clue;
+        rig.session.pickups = rig.session.pickups.Where(p => p != rope).ToArray();
+        rope.gameObject.SetActive(false);
         EditorUtility.SetDirty(rig.session);
         foreach (var light in rig.roots.SelectMany(r => r.GetComponentsInChildren<Light>(true)))
             if (light.type == LightType.Directional) light.enabled = false;   // the grey box has its own sun
@@ -481,6 +487,7 @@ public static class IslandGreyboxBuilder
         var hud = new GameObject("Grey box test HUD").AddComponent<GreyboxTestHud>();
         hud.player = rig.session.player ? rig.session.player.transform : null;
         hud.overlays = overlays;
+        overlays.SetActive(false);
     }
 
     /// <summary>Rebakes the session's NavMeshSurface on the grey box ground into its own asset (Day 1's stays as is).</summary>
@@ -541,12 +548,21 @@ public static class IslandGreyboxBuilder
     // ---------------------------------------------------------------- pieces
 
     /// <summary>A forage marker. The object is named by its Core spot id (ForageSpot.Id) so the survival work can find it.</summary>
-    private static void Forage(Transform parent, string spotId, string name, Vector3 at, string role)
+    private static void Forage(Transform parent, string spotId, string name, Vector3 at, string role,
+        int units = 3, bool refills = true)
     {
         var t = Group(spotId, parent);
+        t.position = at;
         Box("Post", t, at + Vector3.up * .5f, new Vector3(.15f, 1, .15f), "Cover", collider: false);
-        Box("Sign", t, at + Vector3.up * 1.15f, new Vector3(.7f, .7f, .7f), role, collider: false);
+        var sign = Box("Sign", t, at + Vector3.up * 1.15f, new Vector3(.7f, .7f, .7f), role, collider: false);
         Label(name, at + Vector3.up * 2.2f, .6f);
+        if (!withGame || units == 0) return;
+        var marker = t.gameObject.AddComponent<ForageSpotMarker>();
+        marker.supply = Enum.Parse<Supply>(role);
+        marker.units = units;
+        marker.refills = refills;
+        marker.sign = sign.GetComponent<Renderer>();
+        marker.emptyMaterial = Mats["Cliff"];
     }
 
     /// <summary>A key item marker, named "spot id / item id" to match Core KeyItems.</summary>
