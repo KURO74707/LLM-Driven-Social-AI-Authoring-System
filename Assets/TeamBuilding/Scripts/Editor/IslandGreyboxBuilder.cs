@@ -292,40 +292,40 @@ public static class IslandGreyboxBuilder
     private static void Spots()
     {
         var t = Group("Forage, clues and pull-aside spots");
-        Forage(t, "Spring (water)", new Vector3(-37.5f, 0, 19.5f), "Water");
+        Forage(t, "spring", "Spring (water)", new Vector3(-37.5f, 0, 19.5f), "Water");
         Box("Spring pool", t, new Vector3(-37.5f, .04f, 18), new Vector3(4, .08f, 3), "Water", collider: false);
         Box("Spring boulders", t, new Vector3(-44, 1.5f, 26), new Vector3(3.5f, 3, 3), "Cover", occluder: true, yaw: 20);
         Box("Spring boulder 2", t, new Vector3(-46, 1, 23.5f), new Vector3(2.2f, 2, 2.4f), "Cover", occluder: true, yaw: -15);
-        Forage(t, "Coconut grove (food)", new Vector3(37.5f, 0, 26.5f), "Food");
-        Forage(t, "Tide pools (food)", new Vector3(-38, 0, -26), "Food");
-        Forage(t, "Wreck debris (materials)", new Vector3(24, 0, -19), "Materials");
-        Forage(t, "Driftwood (firewood)", new Vector3(-24.5f, 0, -16.5f), "Firewood");
-        Forage(t, "lookout_rope + C1 (materials)", new Vector3(2.5f, RidgeTop, 25), "Clue");
+        Forage(t, "coconut_grove", "Coconut grove (food)", new Vector3(37.5f, 0, 26.5f), "Food");
+        Forage(t, "tide_pools", "Tide pools (food)", new Vector3(-38, 0, -26), "Food");
+        Forage(t, "wreck_debris", "Wreck debris (materials)", new Vector3(24, 0, -19), "Materials");
+        Forage(t, "driftwood", "Driftwood (firewood)", new Vector3(-24.5f, 0, -16.5f), "Firewood");
+        Forage(t, "lookout_rope", "lookout_rope + C1 (materials)", new Vector3(2.5f, RidgeTop, 25), "Clue");
 
         // Layout v2: more sources per supply, spread so the morning split sends people far apart.
-        Forage(t, "Rain tarps (water, small)", new Vector3(10, 0, 11.5f), "Water");
+        Forage(t, "rain_tarps", "Rain tarps (water, small)", new Vector3(10, 0, 11.5f), "Water");
         Box("Rain tarp", t, new Vector3(11.5f, 1.6f, 12), new Vector3(2.4f, .05f, 2), "Water", collider: false, yaw: 10);
-        Forage(t, "Jungle stream (water)", new Vector3(-10, 0, 45), "Water");
+        Forage(t, "jungle_stream", "Jungle stream (water)", new Vector3(-10, 0, 45), "Water");
         Strip("Stream 1", t, V(-20, 52), V(-12, 44), .05f, 2, "Water");
         Strip("Stream 2", t, V(-12, 44), V(-2, 36), .05f, 2, "Water");
-        Forage(t, "Fruit trees (food)", new Vector3(18, 0, 46), "Food");
+        Forage(t, "fruit_trees", "Fruit trees (food)", new Vector3(18, 0, 46), "Food");
         foreach (var p in new[] { V(16, 48.5f), V(20.5f, 47.5f), V(19, 43.5f) })
         {
             Cylinder("Fruit tree", t, new Vector3(p.x, 0, p.y), .3f, 3, "Cover", occluder: true);
             Box("Fruit", t, new Vector3(p.x, 3.4f, p.y), new Vector3(1.8f, 1.2f, 1.8f), "Food", collider: false);
         }
-        Forage(t, "Lagoon fishing (food, 2 people)", new Vector3(50, 0, 5), "Food");
+        Forage(t, "lagoon_fishing", "Lagoon fishing (food, 2 people)", new Vector3(50, 0, 5), "Food");
         Box("Fishing rock", t, new Vector3(52.5f, .4f, 5), new Vector3(2, .8f, 2), "Cover", occluder: true, yaw: 15);
-        Forage(t, "Wreck: canned food (food, finite)", new Vector3(41.5f, 0, -25), "Food");
-        Forage(t, "West deadfall (firewood)", new Vector3(-56, 0, 6), "Firewood");
-        Forage(t, "Jungle deadfall (firewood)", new Vector3(28, 0, 51), "Firewood");
+        Forage(t, "wreck_cans", "Wreck: canned food (food, finite)", new Vector3(41.5f, 0, -25), "Food");
+        Forage(t, "west_deadfall", "West deadfall (firewood)", new Vector3(-56, 0, 6), "Firewood");
+        Forage(t, "jungle_deadfall", "Jungle deadfall (firewood)", new Vector3(28, 0, 51), "Firewood");
         for (int i = 0; i < 3; i++)
         {
             CylinderLying($"West deadfall log {i + 1}", t, new Vector3(-57.5f + i, .3f, 8 + i * .7f), .3f, 3, 30 + 40 * i, "Firewood");
             CylinderLying($"Jungle deadfall log {i + 1}", t, new Vector3(29.5f - i, .3f, 49 + i * .7f), .3f, 3, 70 + 40 * i, "Firewood");
         }
-        Forage(t, "Vines (materials)", new Vector3(-24, 0, 40), "Materials");
-        Forage(t, "Palm fronds (materials)", new Vector3(4, 0, 59), "Materials");
+        Forage(t, "vines", "Vines (materials)", new Vector3(-24, 0, 40), "Materials");
+        Forage(t, "palm_fronds", "Palm fronds (materials)", new Vector3(4, 0, 59), "Materials");
         Label("JUNGLE", new Vector3(0, 7, 44), 1.6f);
 
         // Fisherman's hut: far north-west, the most private spot; holds the fishing line and flare gun.
@@ -339,14 +339,14 @@ public static class IslandGreyboxBuilder
         Label("Fisherman's hut", new Vector3(-36.5f, 4.5f, 55.5f), 1f);
 
         // One-off key items (not quota).
-        KeyItem(t, "Fishing line + flare gun", new Vector3(-38.5f, .9f, 57));
-        KeyItem(t, "First-aid kit", new Vector3(40, 1.6f, -28.5f));
-        KeyItem(t, "Radio battery (hidden in Alex's stash)", new Vector3(35.6f, .9f, -1.2f));
+        KeyItem(t, "fishermans_hut", "fishing_line + flare_gun", "Fishing line + flare gun", new Vector3(-38.5f, .9f, 57));
+        KeyItem(t, "wrecked_boat", "first_aid_kit", "First-aid kit", new Vector3(40, 1.6f, -28.5f));
+        KeyItem(t, "snack_stash", "radio_battery", "Radio battery (hidden in Alex's stash)", new Vector3(35.6f, .9f, -1.2f));
 
         // Day 2 log pile and Alex's private stash (C3).
         for (int i = 0; i < 3; i++)
             CylinderLying($"Log {i + 1}", t, new Vector3(28.5f, .3f + i * .55f, -3 + i * .2f), .3f, 3.5f, 90, "Materials");
-        Box("Alex's stash (tarp)", t, new Vector3(35, .4f, -1), new Vector3(1.6f, .8f, 1.2f), "Food");
+        Box("snack_stash (Alex's stash, tarp)", t, new Vector3(35, .4f, -1), new Vector3(1.6f, .8f, 1.2f), "Food");
         Box("C3 multitool", t, new Vector3(35, .85f, -1), new Vector3(.3f, .1f, .15f), "Clue");
         Label("Alex's stash (private)\nC3 multitool", new Vector3(35, 2.4f, -1), .7f);
 
@@ -540,17 +540,19 @@ public static class IslandGreyboxBuilder
 
     // ---------------------------------------------------------------- pieces
 
-    private static void Forage(Transform parent, string name, Vector3 at, string role)
+    /// <summary>A forage marker. The object is named by its Core spot id (ForageSpot.Id) so the survival work can find it.</summary>
+    private static void Forage(Transform parent, string spotId, string name, Vector3 at, string role)
     {
-        var t = Group(name, parent);
+        var t = Group(spotId, parent);
         Box("Post", t, at + Vector3.up * .5f, new Vector3(.15f, 1, .15f), "Cover", collider: false);
         Box("Sign", t, at + Vector3.up * 1.15f, new Vector3(.7f, .7f, .7f), role, collider: false);
         Label(name, at + Vector3.up * 2.2f, .6f);
     }
 
-    private static void KeyItem(Transform parent, string name, Vector3 at)
+    /// <summary>A key item marker, named "spot id / item id" to match Core KeyItems.</summary>
+    private static void KeyItem(Transform parent, string spotId, string itemId, string name, Vector3 at)
     {
-        Box(name, parent, at, new Vector3(.5f, .35f, .4f), "KeyItem", collider: false);
+        Box($"{spotId} / {itemId}", parent, at, new Vector3(.5f, .35f, .4f), "KeyItem", collider: false);
         Label(name, at + Vector3.up * 1.4f, .6f);
     }
 

@@ -15,6 +15,8 @@ Four supply types, each with several sources in different directions so the morn
 | Firewood (new) | driftwood (south-west beach), west deadfall, jungle deadfall |
 | Materials | wreck debris (south), vines (jungle), palm fronds (north beach), lookout rope (C1) |
 
+Grey box objects are named by Core spot id (`ForageSpot.Id`): `spring`, `rain_tarps`, `jungle_stream`, `coconut_grove`, `fruit_trees`, `tide_pools`, `lagoon_fishing` (needs `fishing_line`), `wreck_cans` (doesn't refill), `driftwood`, `west_deadfall`, `jungle_deadfall`, `wreck_debris`, `vines`, `palm_fronds`, `lookout_rope`. Key item markers are named `spot / item`: `wrecked_boat / first_aid_kit`, `fishermans_hut / fishing_line + flare_gun`, `snack_stash / radio_battery`.
+
 One-off key items, not part of the quota: **first-aid kit** (wrecked boat), **fishing line + flare gun** (fisherman's hut, far north-west), **radio battery** (hidden in Alex's stash).
 
 New areas: jungle interior north of the ridge (reached by the west pass at the spring, the east pass at the grove, or the new north ramp off the lookout), north beach, east lagoon (shallow, walkable), fisherman's hut (4th pull-aside spot: most private, farthest).
@@ -62,6 +64,6 @@ New areas: jungle interior north of the ridge (reached by the west pass at the s
 5. Check the three pull-aside spots say "private here", and note which ones camp can see.
 6. Anything that feels too far, too cramped, or confusing to find.
 
-## Open question
+## NPC view angle
 
-The spec's sight check has no view angle, so NPCs would see you from behind and sneaking would only work behind cover. The grey box uses a 140° view angle (`GreyboxTestHud.viewAngle`). Set it to 360 to try the spec's rule.
+Settled in Core: `Candor.SeesPlayer` uses `SocialTuning.NpcViewAngle` = 140°, matching `GreyboxTestHud.viewAngle`.
