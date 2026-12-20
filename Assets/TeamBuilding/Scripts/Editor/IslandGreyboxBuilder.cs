@@ -1,0 +1,567 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Random = System.Random;
+
+/// <summary>
+/// Builds the island grey box (layout proposal v1, Dec 20) as a walkable test scene.
+/// Main surface uses the Gridbox Prototype Materials "Grey1" texture; other Gridbox colours mark what matters.
+/// Import the Gridbox package from the Asset Store first; without it the builder falls back to flat colours.
+/// World axes: +X east, +Z north, 1 unit = 1 m. Coordinates match level-design/island-layout-v1.png.
+/// </summary>
+public static class IslandGreyboxBuilder
+{
+    private const string ScenePath = "Assets/TeamBuilding/Scenes/Island_Greybox.unity";
+    private const string MaterialFolder = "Assets/TeamBuilding/Art/Greybox";
+    private const string ControlsPath = "Assets/TeamBuilding/Input/TeamBuilding.inputactions";
+    private const float MetresPerTile = 1f;   // one texture repeat per metre, on every face
+    private const float RidgeTop = 6f;
+
+    // Role -> Gridbox texture/material name tokens (first match wins) and a flat fallback colour.
+    private static readonly (string role, string[] tokens, Color fallback, bool unlit)[] Roles =
+    {
+        ("Ground",    new[] { "grey1", "gray1" },                     new Color(.60f, .60f, .60f), false),
+        ("Sand",      new[] { "grey2", "gray2", "light" },            new Color(.75f, .75f, .73f), false),
+        ("Cliff",     new[] { "grey3", "gray3", "dark" },             new Color(.42f, .42f, .42f), false),
+        ("Cover",     new[] { "grey4", "gray4", "grey3", "dark" },    new Color(.30f, .30f, .30f), false),
+        ("Path",      new[] { "white", "grey2", "light" },            new Color(.88f, .88f, .86f), false),
+        ("Sea",       new[] { "blue", "cyan" },                       new Color(.28f, .48f, .70f), false),
+        ("Water",     new[] { "blue", "cyan" },                       new Color(.20f, .45f, .85f), false),
+        ("Food",      new[] { "orange" },                             new Color(.95f, .55f, .15f), false),
+        ("Materials", new[] { "yellow" },                             new Color(.95f, .85f, .25f), false),
+        ("Clue",      new[] { "red" },                                new Color(.85f, .20f, .15f), false),
+        ("Talk",      new[] { "green" },                              new Color(.30f, .75f, .35f), false),
+        ("Private",   new[] { "purple", "violet", "pink" },           new Color(.60f, .35f, .85f), false),
+        ("Ring",      Array.Empty<string>(),                          new Color(.90f, .25f, .20f), true),
+        ("RingFar",   Array.Empty<string>(),                          new Color(.95f, .65f, .30f), true),
+    };
+
+    private static readonly Dictionary<string, Material> Mats = new();
+    private static int occluderLayer;
+    private static Transform root;
+
+    [MenuItem("Team Building/Build Island Grey Box")]
+    public static void Build()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Island grey box",
+                $"{ScenePath} already exists. Rebuild it from scratch?", "Rebuild", "Cancel")) return;
+
+        occluderLayer = LayerMask.NameToLayer("Occluder");
+        if (occluderLayer < 0) Debug.LogWarning("[GREYBOX] No 'Occluder' layer; sight lines will ignore cover.");
+        BuildMaterials(out int fromGridbox);
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        root = new GameObject("Island grey box").transform;
+
+        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.shadows = LightShadows.Soft;
+        sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(.55f, .55f, .58f);
+
+        Terrain();
+        Ridge();
+        Camp();
+        Beach();
+        Woods();
+        var rings = Talks();
+        Spots();
+        Rig(rings);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.Refresh();
+        Debug.Log($"[GREYBOX] Built {ScenePath}. {fromGridbox}/{Roles.Count(r => !r.unlit)} materials use Gridbox textures" +
+                  (fromGridbox == 0 ? " (package not found: flat colours). Import Gridbox Prototype Materials and rebuild." : ".") +
+                  " Press Play: WASD + mouse, F1 panel, R earshot rings, T stopwatch.");
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    private static void Terrain()
+    {
+        var t = Group("Terrain");
+        Box("Sand", t, new Vector3(-1, -1, 0), new Vector3(98, 2, 70), "Sand");               // x -50..48, z -35..35, top y 0
+        Box("Sea", t, new Vector3(0, -1.4f, 0), new Vector3(400, .2f, 400), "Sea", collider: false);
+        Box("Grass", t, new Vector3(-1, .025f, 12), new Vector3(90, .05f, 36), "Ground");       // x -46..44, z -6..30
+        Box("Tide line", t, new Vector3(-2, .03f, -29), new Vector3(88, .06f, .4f), "Water", collider: false);
+        // Invisible walls at the shore so testers can't walk off the island.
+        foreach (var (c, s) in new[] {
+                     (new Vector3(-1, 5, -35.5f), new Vector3(100, 10, 1)), (new Vector3(-1, 5, 35.5f), new Vector3(100, 10, 1)),
+                     (new Vector3(-50.5f, 5, 0), new Vector3(1, 10, 72)), (new Vector3(48.5f, 5, 0), new Vector3(1, 10, 72)) })
+        {
+            var wall = new GameObject("Shore wall") { layer = 2 }.AddComponent<BoxCollider>();   // Ignore Raycast
+            wall.transform.SetParent(t, false);
+            wall.transform.localPosition = c;
+            wall.size = s;
+        }
+        // Paths (pale strips), same routes as the map.
+        var paths = new List<Vector2[]>
+        {
+            new[] { V(-6, 6), V(-20, 12), V(-32, 18), V(-38, 20) },   // camp -> spring
+            new[] { V(6, 8), V(18, 14), V(28, 20), V(35, 23) },       // camp -> grove
+            new[] { V(0, 1), V(0, -12) },                             // camp -> beach
+            new[] { V(4, -12), V(18, -8), V(29, -3) },                // beach -> log pile
+            new[] { V(32, 1), V(34, 12), V(36, 21) },                 // log pile -> grove
+            new[] { V(-4, -13), V(-24, -14) },                        // beach -> driftwood
+            new[] { V(-27, -16), V(-36, -25) },                       // driftwood -> tide pools
+            new[] { V(4, -15), V(20, -20), V(31, -24) },              // beach -> dock
+        };
+        int n = 0;
+        foreach (var path in paths)
+            for (int i = 0; i + 1 < path.Length; i++)
+                Strip($"Path {++n}", t, path[i], path[i + 1], .06f, 2.4f, "Path");
+    }
+
+    private static void Ridge()
+    {
+        var t = Group("Ridge and lookout");
+        Box("Ridge", t, new Vector3(0, RidgeTop / 2, 26.5f), new Vector3(60, RidgeTop, 9), "Cliff", occluder: true);   // x -30..30, z 22..31
+        Box("Lookout", t, new Vector3(0, RidgeTop / 2, 20), new Vector3(12, RidgeTop, 4), "Cliff", occluder: true);    // juts out toward camp
+        Box("Lookout floor", t, new Vector3(0, RidgeTop + .03f, 23), new Vector3(12, .06f, 10), "Path", collider: false);
+        Ramp("Lookout ramp", t, new Vector3(0, 0, 7.5f), new Vector3(0, RidgeTop, 18), 4, "Path");
+        // Back path: along the ridge top, then down behind the spring boulders.
+        Strip("Ridge back path", t, V(-5, 28.5f), V(-29, 29.5f), RidgeTop + .06f, 2, "Private");
+        Ramp("Ridge back ramp", t, new Vector3(-29.5f, RidgeTop, 30), new Vector3(-43, 0, 31), 3, "Private");
+        Cylinder("Anchor tree", t, new Vector3(0, RidgeTop, 27.5f), .45f, 6, "Cover", occluder: true);
+        // Railing with a gap where the ramp arrives.
+        Box("Lookout railing W", t, new Vector3(-4.25f, RidgeTop + .5f, 18.2f), new Vector3(3.5f, 1, .2f), "Cover");
+        Box("Lookout railing E", t, new Vector3(4.25f, RidgeTop + .5f, 18.2f), new Vector3(3.5f, 1, .2f), "Cover");
+        Box("Ledge (Greg fell here)", t, new Vector3(-4, RidgeTop + .03f, 18.6f), new Vector3(2.5f, .08f, .6f), "Clue", collider: false);
+        Label("LOOKOUT (6 m up)", new Vector3(0, RidgeTop + 4, 23), 1.4f);
+    }
+
+    private static void Camp()
+    {
+        var t = Group("Camp");
+        Box("Camp clearing", t, new Vector3(0, .07f, 5.5f), new Vector3(22, .04f, 9), "Path", collider: false);
+        foreach (int x in new[] { -8, 8 })
+            foreach (int z in new[] { 2, 5, 8 })
+                Box($"Tent {(x < 0 ? "W" : "E")}{z}", t, new Vector3(x, .8f, z), new Vector3(2.6f, 1.6f, 2.4f), "Sand", occluder: true);
+        Cylinder("Firepit", t, new Vector3(3, 0, 5), 1, .4f, "Food");
+        // Privacy rocks behind the west tents, with a peek gap at z ~ 2.
+        Box("Privacy rock N", t, new Vector3(-13.5f, 1.5f, 4.8f), new Vector3(2.5f, 3, 4), "Cover", occluder: true, yaw: 8);
+        Box("Privacy rock S", t, new Vector3(-13.5f, 1.3f, -.4f), new Vector3(2.5f, 2.6f, 3), "Cover", occluder: true, yaw: -10);
+        Label("CAMP", new Vector3(0, 4, 5), 1.6f);
+    }
+
+    private static void Beach()
+    {
+        var t = Group("Beach and shore");
+        // Day 1 job and C2.
+        Box("Supply crate", t, new Vector3(0, .5f, -23), Vector3.one, "Materials");
+        Box("C2 Greg's bag", t, new Vector3(4, .2f, -22), new Vector3(.6f, .4f, .4f), "Clue");
+        Label("Crate + tide (Day 1)\nC2 Greg's bag", new Vector3(2, 2.5f, -23), .8f);
+        // Day 2 SOS site.
+        for (int i = 0; i < 3; i++)
+            Box($"SOS slot {"SOS"[i]}", t, new Vector3(-5 + 5 * i, .04f, -14), new Vector3(3, .04f, 4), "Path", collider: false);
+        Label("SOS site (Day 2)", new Vector3(0, 2, -14), .9f);
+        // Dock and wrecked boat.
+        Box("Dock", t, new Vector3(31.5f, .25f, -31), new Vector3(3, .3f, 12), "Sand");
+        Box("Wrecked boat", t, new Vector3(39.5f, .7f, -28.5f), new Vector3(6, 1.4f, 2.8f), "Cover", occluder: true, yaw: -15);
+        Label("Dock + wrecked boat", new Vector3(35, 3, -29), .9f);
+        // Driftwood beach (T4) and its single rock.
+        Box("T4 cover rock", t, new Vector3(-31, 1.1f, -9), new Vector3(3, 2.2f, 3), "Cover", occluder: true, yaw: 25);
+        for (int i = 0; i < 4; i++)
+            CylinderLying($"Driftwood {i + 1}", t, new Vector3(-27 + i * 1.6f, .25f, -16.5f - (i % 2)), .25f, 3, 20 + 35 * i, "Materials");
+        // Tide pools.
+        foreach (var (p, s) in new[] { (V(-39, -28), V(3, 2)), (V(-35.5f, -29), V(2, 1.5f)), (V(-41, -25), V(2, 2)) })
+            Box("Tide pool", t, new Vector3(p.x, .03f, p.y), new Vector3(s.x, .06f, s.y), "Water", collider: false);
+        Box("Tide pool rocks", t, new Vector3(-43, .8f, -27), new Vector3(2.5f, 1.6f, 3), "Cover", occluder: true, yaw: 30);
+        // Wreck debris.
+        var rnd = new Random(7);
+        for (int i = 0; i < 6; i++)
+            Box($"Debris {i + 1}", t, new Vector3(22 + (float)rnd.NextDouble() * 5, .3f, -23 + (float)rnd.NextDouble() * 4),
+                new Vector3(.6f + (float)rnd.NextDouble(), .6f, .5f + (float)rnd.NextDouble()), "Materials", yaw: rnd.Next(0, 90));
+    }
+
+    private static void Woods()
+    {
+        var t = Group("Woods (cover)");
+        // Grove: dense, teaches sneaking. Keep the clearing and the log pile path open.
+        Scatter(t, "Grove tree", new Rect(27, 9, 18, 21), 2.6f, 34, 11, p =>
+            Vector2.Distance(p, V(36, 24)) > 5 && !(p.x < 31.5f && p.y > 21) && DistanceToSegment(p, V(32, 1), V(36, 21)) > 2 && DistanceToSegment(p, V(28, 20), V(35, 23)) > 2);
+        // East forest edge behind the log pile and Alex's stash.
+        Scatter(t, "East tree", new Rect(37, -10, 9, 18), 2.8f, 16, 12, p =>
+            Vector2.Distance(p, V(31, -2)) > 4.5f && Vector2.Distance(p, V(35, -1)) > 2.5f);
+        // West woods: the sneak route down to the driftwood beach.
+        Scatter(t, "West tree", new Rect(-46, -3, 15, 16), 2.8f, 20, 13, p => DistanceToSegment(p, V(-32, 18), V(-20, 12)) > 2);
+        // Bushes: chest-high cover along the intended sneak routes.
+        foreach (var p in new[] { V(42, 14), V(40, 19), V(33, 27), V(39, 4), V(40, -4), V(-36, -5), V(-33, -7), V(-11, 11), V(-15, 8.5f) })
+            Box("Bush", t, new Vector3(p.x, .9f, p.y), new Vector3(2, 1.8f, 2), "Cover", occluder: true, yaw: (p.x * 13) % 90);
+    }
+
+    private static readonly (string id, string label, Vector2 centre, Vector2 facing, string a, string b)[] TalkLayout =
+    {
+        ("T1", "T1 Spring (Day 1)",           V(-40, 22),   V(6, -4),  "Priya",  "Morgan"),
+        ("T2", "T2 Coconut grove (Day 1)",    V(36, 24),    V(-6, -3), "Sam",    "Alex"),
+        ("T3", "T3 Log pile (Day 2)",         V(31, -2),    V(-6, -4), "Alex",   "Priya"),
+        ("T4", "T4 Driftwood beach (Day 2)",  V(-26, -14),  V(1, 0),   "Morgan", "Sam"),
+        ("T5", "T5 Behind the tents (night)", V(-17, 3),    V(1, 0),   "Alex",   "Morgan"),
+    };
+
+    private static GameObject Talks()
+    {
+        Physics.SyncTransforms();   // the earshot rings raycast onto the geometry built so far
+        var t = Group("Overheard talks");
+        var rings = new GameObject("Earshot rings");
+        rings.transform.SetParent(t, false);
+        foreach (var talk in TalkLayout)
+        {
+            var spot = new GameObject(talk.label).AddComponent<GreyboxTalkSpot>();
+            spot.talkId = talk.id;
+            spot.label = talk.label;
+            spot.transform.SetParent(t, false);
+            spot.transform.localPosition = new Vector3(talk.centre.x, 0, talk.centre.y);
+
+            var forward = new Vector3(talk.facing.x, 0, talk.facing.y).normalized;
+            var side = Vector3.Cross(Vector3.up, forward);
+            StandIn(talk.id, talk.a, spot.transform.position - side * .7f, forward, spot.transform);
+            StandIn(talk.id, talk.b, spot.transform.position + side * .7f, forward, spot.transform);
+            Label($"{talk.label}\n{talk.a} + {talk.b}", spot.transform.position + Vector3.up * 3.2f, .8f);
+
+            Ring($"{talk.id} clear 8 m", rings.transform, spot.transform.position, 8, "Ring");
+            Ring($"{talk.id} muffled 14 m", rings.transform, spot.transform.position, 14, "RingFar");
+        }
+        return rings;
+    }
+
+    private static void Spots()
+    {
+        var t = Group("Forage, clues and pull-aside spots");
+        Forage(t, "Spring (water)", new Vector3(-37.5f, 0, 19.5f), "Water");
+        Box("Spring pool", t, new Vector3(-37.5f, .04f, 18), new Vector3(4, .08f, 3), "Water", collider: false);
+        Box("Spring boulders", t, new Vector3(-44, 1.5f, 26), new Vector3(3.5f, 3, 3), "Cover", occluder: true, yaw: 20);
+        Box("Spring boulder 2", t, new Vector3(-46, 1, 23.5f), new Vector3(2.2f, 2, 2.4f), "Cover", occluder: true, yaw: -15);
+        Forage(t, "Coconut grove (food)", new Vector3(37.5f, 0, 26.5f), "Food");
+        Forage(t, "Tide pools (food)", new Vector3(-38, 0, -26), "Food");
+        Forage(t, "Wreck debris (materials)", new Vector3(24, 0, -19), "Materials");
+        Forage(t, "Driftwood (materials)", new Vector3(-24.5f, 0, -16.5f), "Materials");
+        Forage(t, "lookout_rope + C1 (materials)", new Vector3(2.5f, RidgeTop, 25), "Clue");
+
+        // Day 2 log pile and Alex's private stash (C3).
+        for (int i = 0; i < 3; i++)
+            CylinderLying($"Log {i + 1}", t, new Vector3(28.5f, .3f + i * .55f, -3 + i * .2f), .3f, 3.5f, 90, "Materials");
+        Box("Alex's stash (tarp)", t, new Vector3(35, .4f, -1), new Vector3(1.6f, .8f, 1.2f), "Food");
+        Box("C3 multitool", t, new Vector3(35, .85f, -1), new Vector3(.3f, .1f, .15f), "Clue");
+        Label("Alex's stash (private)\nC3 multitool", new Vector3(35, 2.4f, -1), .7f);
+
+        // Pull-aside spots: pick your risk.
+        PullAside(t, "Pull-aside: behind the tents (close, easy to be seen)", new Vector3(-18, 0, 7.5f));
+        PullAside(t, "Pull-aside: lookout (can't be heard, everyone sees you)", new Vector3(-3, RidgeTop, 26));
+        PullAside(t, "Pull-aside: tide pools (hidden, far from the job)", new Vector3(-36, 0, -24));
+    }
+
+    private static void Rig(GameObject rings)
+    {
+        var player = new GameObject("Grey box walker");
+        player.transform.position = new Vector3(0, .1f, 3);
+        player.transform.rotation = Quaternion.Euler(0, 180, 0);   // face the beach
+        var motor = player.AddComponent<CharacterController>();
+        motor.height = 1.8f;
+        motor.center = Vector3.up * .9f;
+        motor.radius = .35f;
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Body";
+        UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());
+        body.transform.SetParent(player.transform, false);
+        body.transform.localPosition = Vector3.up * .9f;
+        body.transform.localScale = new Vector3(.7f, .9f, .7f);
+        body.GetComponent<Renderer>().sharedMaterial = Mats["Path"];
+
+        var cam = new GameObject("Main Camera").AddComponent<Camera>();
+        cam.tag = "MainCamera";
+        cam.nearClipPlane = .1f;
+        cam.farClipPlane = 400;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(.62f, .70f, .76f);
+        cam.gameObject.AddComponent<AudioListener>();
+
+        var walker = player.AddComponent<GreyboxWalker>();
+        walker.view = cam;
+        walker.controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+        if (!walker.controls) Debug.LogError($"[GREYBOX] Missing input actions at {ControlsPath}.");
+
+        var hud = new GameObject("Grey box test HUD").AddComponent<GreyboxTestHud>();
+        hud.player = walker;
+        hud.earshotRings = rings;
+    }
+
+    // ---------------------------------------------------------------- pieces
+
+    private static void Forage(Transform parent, string name, Vector3 at, string role)
+    {
+        var t = Group(name, parent);
+        Box("Post", t, at + Vector3.up * .5f, new Vector3(.15f, 1, .15f), "Cover", collider: false);
+        Box("Sign", t, at + Vector3.up * 1.15f, new Vector3(.7f, .7f, .7f), role, collider: false);
+        Label(name, at + Vector3.up * 2.2f, .6f);
+    }
+
+    private static void PullAside(Transform parent, string name, Vector3 at)
+    {
+        var disc = Cylinder(name, parent, at, 1.6f, .05f, "Private");
+        UnityEngine.Object.DestroyImmediate(disc.GetComponent<Collider>());
+        Label(name.Replace(": ", "\n"), at + Vector3.up * 2.2f, .6f);
+    }
+
+    private static void StandIn(string talkId, string npc, Vector3 at, Vector3 forward, Transform parent)
+    {
+        var go = new GameObject($"{talkId} {npc} (stand-in)");
+        go.transform.SetParent(parent, true);
+        go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(forward));
+        var s = go.AddComponent<GreyboxStandIn>();
+        s.talkId = talkId;
+        s.npcName = npc;
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Body";
+        body.transform.SetParent(go.transform, false);
+        body.transform.localPosition = Vector3.up * .9f;
+        body.transform.localScale = new Vector3(.6f, .9f, .6f);
+        body.GetComponent<Renderer>().sharedMaterial = Mats["Talk"];
+        var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        nose.name = "Facing";
+        UnityEngine.Object.DestroyImmediate(nose.GetComponent<Collider>());
+        nose.transform.SetParent(go.transform, false);
+        nose.transform.localPosition = new Vector3(0, 1.55f, .32f);
+        nose.transform.localScale = new Vector3(.25f, .12f, .25f);
+        nose.GetComponent<Renderer>().sharedMaterial = Mats["Cover"];
+    }
+
+    private static void Scatter(Transform parent, string name, Rect area, float spacing, int count, int seed, Func<Vector2, bool> allowed)
+    {
+        var rnd = new Random(seed);
+        var placed = new List<Vector2>();
+        for (int tries = 0; placed.Count < count && tries < count * 40; tries++)
+        {
+            var p = new Vector2(area.xMin + (float)rnd.NextDouble() * area.width, area.yMin + (float)rnd.NextDouble() * area.height);
+            if (!allowed(p) || placed.Any(q => Vector2.Distance(p, q) < spacing)) continue;
+            placed.Add(p);
+            var tree = Group($"{name} {placed.Count}", parent);
+            Cylinder("Trunk", tree, new Vector3(p.x, 0, p.y), .45f, 4.5f, "Cover", occluder: true);
+            Box("Canopy", tree, new Vector3(p.x, 5, p.y), new Vector3(3, 1.6f, 3), "Cliff", collider: false, yaw: rnd.Next(0, 90));
+        }
+    }
+
+    private static void Ring(string name, Transform parent, Vector3 centre, float radius, string role)
+    {
+        var line = new GameObject(name).AddComponent<LineRenderer>();
+        line.transform.SetParent(parent, false);
+        const int segments = 72;
+        line.positionCount = segments;
+        line.loop = true;
+        line.useWorldSpace = true;
+        line.widthMultiplier = .12f;
+        line.sharedMaterial = Mats[role];
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        for (int i = 0; i < segments; i++)
+        {
+            float a = i * Mathf.PI * 2 / segments;
+            var p = centre + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * radius;
+            // Sit on whatever is below (beach, grass or ridge top).
+            p.y = Physics.Raycast(p + Vector3.up * 20, Vector3.down, out var hit, 40) ? hit.point.y + .1f : .1f;
+            line.SetPosition(i, p);
+        }
+    }
+
+    private static void Label(string text, Vector3 at, float size)
+    {
+        var go = new GameObject($"Label: {text.Split('\n')[0]}");
+        go.transform.SetParent(root.Find("Labels") ?? Group("Labels"), false);
+        go.transform.position = at;
+        var mesh = go.AddComponent<TextMesh>();
+        mesh.text = text;
+        mesh.anchor = TextAnchor.MiddleCenter;
+        mesh.alignment = TextAlignment.Center;
+        mesh.characterSize = .1f * size;
+        mesh.fontSize = 48;
+        mesh.color = Color.black;
+        mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        go.GetComponent<MeshRenderer>().sharedMaterial = mesh.font.material;
+        go.AddComponent<GreyboxLabel>();
+    }
+
+    // ---------------------------------------------------------------- geometry
+
+    private static Transform Group(string name, Transform parent = null)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent ? parent : root, false);
+        return go.transform;
+    }
+
+    private static GameObject Box(string name, Transform parent, Vector3 centre, Vector3 size, string role,
+        bool collider = true, bool occluder = false, float yaw = 0)
+        => Box(name, parent, centre, size, role, Quaternion.Euler(0, yaw, 0), collider, occluder);
+
+    private static GameObject Box(string name, Transform parent, Vector3 centre, Vector3 size, string role,
+        Quaternion rotation, bool collider, bool occluder)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.SetPositionAndRotation(centre, rotation);
+        go.AddComponent<MeshFilter>().sharedMesh = BoxMesh(size);
+        go.AddComponent<MeshRenderer>().sharedMaterial = Mats[role];
+        if (collider) go.AddComponent<BoxCollider>().size = size;
+        if (occluder && occluderLayer >= 0) go.layer = occluderLayer;
+        return go;
+    }
+
+    /// <summary>A flat strip between two map points (paths), top at <paramref name="top"/>.</summary>
+    private static void Strip(string name, Transform parent, Vector2 a, Vector2 b, float top, float width, string role)
+    {
+        var d = b - a;
+        float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+        var mid = (a + b) / 2;
+        Box(name, parent, new Vector3(mid.x, top - .02f, mid.y), new Vector3(width, .04f, d.magnitude + width * .5f), role,
+            Quaternion.Euler(0, yaw, 0), collider: false, occluder: false);
+    }
+
+    /// <summary>A walkable slab whose top surface runs from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    private static void Ramp(string name, Transform parent, Vector3 from, Vector3 to, float width, string role)
+    {
+        const float thickness = .5f;
+        var rotation = Quaternion.LookRotation(to - from);
+        var centre = (from + to) / 2 - rotation * Vector3.up * (thickness / 2);
+        Box(name, parent, centre, new Vector3(width, thickness, (to - from).magnitude + .6f), role, rotation, collider: true, occluder: false);
+    }
+
+    private static GameObject Cylinder(string name, Transform parent, Vector3 baseCentre, float radius, float height, string role, bool occluder = false)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.position = baseCentre + Vector3.up * height / 2;
+        go.transform.localScale = new Vector3(radius * 2, height / 2, radius * 2);
+        go.GetComponent<Renderer>().sharedMaterial = Mats[role];
+        if (occluder && occluderLayer >= 0) go.layer = occluderLayer;
+        return go;
+    }
+
+    private static void CylinderLying(string name, Transform parent, Vector3 centre, float radius, float length, float yaw, string role)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.SetPositionAndRotation(centre, Quaternion.Euler(0, yaw, 90));
+        go.transform.localScale = new Vector3(radius * 2, length / 2, radius * 2);
+        go.GetComponent<Renderer>().sharedMaterial = Mats[role];
+    }
+
+    /// <summary>Box mesh with UVs in metres, so the grid texture keeps the same scale on every face and size.</summary>
+    private static Mesh BoxMesh(Vector3 size)
+    {
+        var h = size / 2;
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var normals = new List<Vector3>();
+        var tris = new List<int>();
+        void Face(Vector3 n, Vector3 u, Vector3 v, float uLen, float vLen)
+        {
+            int i = verts.Count;
+            var c = Vector3.Scale(n, h);
+            var du = u * (uLen / 2);
+            var dv = v * (vLen / 2);
+            verts.AddRange(new[] { c - du - dv, c - du + dv, c + du + dv, c + du - dv });
+            normals.AddRange(Enumerable.Repeat(n, 4));
+            float su = uLen / MetresPerTile, sv = vLen / MetresPerTile;
+            uvs.AddRange(new[] { new Vector2(0, 0), new Vector2(0, sv), new Vector2(su, sv), new Vector2(su, 0) });
+            tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+        }
+        Face(Vector3.up, Vector3.right, Vector3.forward, size.x, size.z);
+        Face(Vector3.down, Vector3.left, Vector3.forward, size.x, size.z);
+        Face(Vector3.forward, Vector3.left, Vector3.up, size.x, size.y);
+        Face(Vector3.back, Vector3.right, Vector3.up, size.x, size.y);
+        Face(Vector3.right, Vector3.forward, Vector3.up, size.z, size.y);
+        Face(Vector3.left, Vector3.back, Vector3.up, size.z, size.y);
+        var mesh = new Mesh { name = $"Grey box {size.x:0.#}x{size.y:0.#}x{size.z:0.#}" };
+        mesh.SetVertices(verts);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
+        return mesh;
+    }
+
+    // ---------------------------------------------------------------- materials
+
+    /// <summary>
+    /// Makes one URP material per role in Art/Greybox, using the matching Gridbox texture when the package is in
+    /// the project. Our own copies keep the Gridbox assets untouched and avoid pink built-in-pipeline materials.
+    /// </summary>
+    private static void BuildMaterials(out int fromGridbox)
+    {
+        fromGridbox = 0;
+        Mats.Clear();
+        if (!AssetDatabase.IsValidFolder(MaterialFolder))
+            AssetDatabase.CreateFolder(Path.GetDirectoryName(MaterialFolder).Replace('\\', '/'), Path.GetFileName(MaterialFolder));
+
+        var textures = AssetDatabase.FindAssets("t:Texture2D")
+            .Select(AssetDatabase.GUIDToAssetPath)
+            .Where(p => Norm(p).Contains("gridbox") || Norm(p).Contains("prototype"))
+            .ToList();
+        var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+
+        foreach (var (role, tokens, fallback, isUnlit) in Roles)
+        {
+            string path = $"{MaterialFolder}/GB_{role}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat) { mat = new Material(isUnlit ? unlit : lit); AssetDatabase.CreateAsset(mat, path); }
+            mat.shader = isUnlit ? unlit : lit;
+
+            // Prefer a file named for the colour, then a folder named for it.
+            var texPath = tokens.Select(tok => textures.FirstOrDefault(p => Norm(Path.GetFileNameWithoutExtension(p)).EndsWith(tok))
+                                               ?? textures.FirstOrDefault(p => Norm(Path.GetFileNameWithoutExtension(p)).Contains(tok))
+                                               ?? textures.FirstOrDefault(p => Norm(Path.GetDirectoryName(p)).EndsWith(tok)))
+                                .FirstOrDefault(p => p != null);
+            var tex = texPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(texPath) : null;
+            if (tex)
+            {
+                fromGridbox++;
+                SetTexture(mat, tex);
+                SetColor(mat, Color.white);
+                Debug.Log($"[GREYBOX] {role}: {texPath}");
+            }
+            else
+            {
+                SetTexture(mat, null);
+                SetColor(mat, fallback);
+            }
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", .1f);
+            EditorUtility.SetDirty(mat);
+            Mats[role] = mat;
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void SetTexture(Material m, Texture t)
+    {
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", t);
+        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", t);
+    }
+
+    private static void SetColor(Material m, Color c)
+    {
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+    }
+
+    private static string Norm(string s) => new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+    private static Vector2 V(float x, float z) => new Vector2(x, z);
+
+    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return Vector2.Distance(p, a + ab * t);
+    }
+}
