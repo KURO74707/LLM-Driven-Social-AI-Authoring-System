@@ -172,7 +172,7 @@ namespace TeamBuilding.Social
             new StoryBeat("d1_app_condolence", null, 5, null, BeatChannel.Notification, "We're saddened to hear of an incident at Team Offsite 2026. Your wellbeing matters! 💙"),
             new StoryBeat("d1_priya_group", null, 15, "priya", BeatChannel.GroupChat, "Team, let's keep details off the channel until we've all spoken. 🙏"),
             new StoryBeat("d1_morgan_group", null, 22, "morgan", BeatChannel.GroupChat, "Translation: don't say anything HR can't edit."),
-            new StoryBeat("d1_quota", null, 30, null, BeatChannel.Notification, "Today's Wellness KPIs: 🥥 food 4 · 💧 water 4 · 🪢 rope for shelter 1"),
+            new StoryBeat("d1_quota", null, 30, null, BeatChannel.Notification, "Today's KPIs: 🥥 food 4 · 💧 water 4 · 🔥 firewood 3 · 🪢 rope 1"),
             new StoryBeat("d1_alex_dm", null, 75, "alex", BeatChannel.DirectMessage, "Heads up. Sam's telling everyone it was Morgan. Might want to listen to Sam."),
             new StoryBeat("d1_morgan_dm", null, 140, "morgan", BeatChannel.DirectMessage, "Enjoy the title while it lasts."),
             new StoryBeat("d1_sam_dm", RopeFound, 6, "sam", BeatChannel.DirectMessage, "did u find something up there? u were gone a while"),
@@ -183,7 +183,7 @@ namespace TeamBuilding.Social
 
         private static StoryBeat[] DayTwoPhone() => new[]
         {
-            new StoryBeat("d2_quota", null, 30, null, BeatChannel.Notification, "Today's Wellness KPIs: 🥥 food 5 · 💧 water 5 · 🪵 logs for the sign 3"),
+            new StoryBeat("d2_quota", null, 30, null, BeatChannel.Notification, "Today's KPIs: 🥥 food 5 · 💧 water 5 · 🔥 firewood 3 · 🪵 logs 3"),
             new StoryBeat("d2_sam_dm", null, 45, "sam", BeatChannel.DirectMessage, "morgan won't stop staring at me. can i carry with you?"),
             new StoryBeat("d2_morgan_dm", null, 110, "morgan", BeatChannel.DirectMessage, "Ask Sam to show you the photo. Then tell me I pushed him."),
             new StoryBeat("d2_alex_dm", DayTwoContent.Milestones.FirstTrip, 15, "alex", BeatChannel.DirectMessage, "Logs are heavy. You don't need to come back to the pile. I've got it."),

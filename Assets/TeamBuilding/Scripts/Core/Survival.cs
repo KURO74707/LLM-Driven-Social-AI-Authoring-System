@@ -5,7 +5,7 @@ using System.Linq;
 namespace TeamBuilding.Social
 {
     /// <summary>What the team needs to get through a day on the island.</summary>
-    public enum Supply { Food, Water, Materials }
+    public enum Supply { Food, Water, Materials, Firewood }
 
     /// <summary>
     /// A place on the island where someone can gather supplies (hold E). NPCs are sent to spots too, so where
@@ -24,9 +24,16 @@ namespace TeamBuilding.Social
         public string OwnerId { get; }
         /// <summary>Optional clue found the first time the player gathers here (C1 at the lookout, C3 in the stash).</summary>
         public string ClueId { get; }
+        /// <summary>Key item needed to gather here (lagoon fishing needs the fishing line). Null = none.</summary>
+        public string RequiredItemId { get; }
+        /// <summary>False for finite spots (wreck cans): Yield is for the whole run and never refills.</summary>
+        public bool RefillsDaily { get; }
 
-        public ForageSpot(string id, Supply supply, int yield, string noun, string ownerId = null, string clueId = null)
+        public ForageSpot(string id, Supply supply, int yield, string noun, string ownerId = null, string clueId = null,
+            string requiredItemId = null, bool refillsDaily = true)
         {
+            RefillsDaily = refillsDaily;
+            RequiredItemId = string.IsNullOrWhiteSpace(requiredItemId) ? null : requiredItemId;
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A spot needs an id.", nameof(id));
             Id = id;
             Supply = supply;
@@ -53,25 +60,36 @@ namespace TeamBuilding.Social
         private readonly Dictionary<Supply, int> counts = new Dictionary<Supply, int>();
         private readonly Dictionary<(string actor, int day), int> brought = new Dictionary<(string, int), int>();
         private readonly Dictionary<string, int> takenToday = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> takenForGood = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        public SupplyStash(int food = 0, int water = 0, int materials = 0)
+        public SupplyStash(int food = 0, int water = 0, int materials = 0, int firewood = 0)
         {
             counts[Supply.Food] = Math.Max(0, food);
             counts[Supply.Water] = Math.Max(0, water);
             counts[Supply.Materials] = Math.Max(0, materials);
+            counts[Supply.Firewood] = Math.Max(0, firewood);
         }
 
         public int Count(Supply supply) => counts[supply];
 
-        /// <summary>Units still at a spot today.</summary>
-        public int Remaining(ForageSpot spot) =>
-            spot == null ? 0 : Math.Max(0, spot.Yield - (takenToday.TryGetValue(spot.Id, out var n) ? n : 0));
+        /// <summary>Units still at a spot (today, or for the whole run if it doesn't refill).</summary>
+        public int Remaining(ForageSpot spot)
+        {
+            if (spot == null) return 0;
+            var taken = spot.RefillsDaily ? takenToday : takenForGood;
+            return Math.Max(0, spot.Yield - (taken.TryGetValue(spot.Id, out var n) ? n : 0));
+        }
 
-        /// <summary>Gathers one unit from a spot into the stash. False if the spot is empty today.</summary>
-        public bool Gather(ForageSpot spot, string actorId, int day)
+        /// <summary>
+        /// Gathers one unit from a spot into the stash. False if the spot is empty today, or it needs a key item that
+        /// <paramref name="items"/> doesn't hold (the gatherer's group must have it: lagoon fishing needs the line).
+        /// </summary>
+        public bool Gather(ForageSpot spot, string actorId, int day, KeyItemBag items = null)
         {
             if (Remaining(spot) <= 0) return false;
-            takenToday[spot.Id] = (takenToday.TryGetValue(spot.Id, out var n) ? n : 0) + 1;
+            if (spot.RequiredItemId != null && (items == null || !items.Has(spot.RequiredItemId))) return false;
+            var taken = spot.RefillsDaily ? takenToday : takenForGood;
+            taken[spot.Id] = (taken.TryGetValue(spot.Id, out var n) ? n : 0) + 1;
             Add(spot.Supply, 1, actorId, day);
             return true;
         }
@@ -93,7 +111,7 @@ namespace TeamBuilding.Social
         /// <summary>Units this actor added to the stash on that day.</summary>
         public int BroughtBy(string actorId, int day) => brought.TryGetValue((actorId ?? string.Empty, day), out var n) ? n : 0;
 
-        /// <summary>Call each morning: spots refill. The stash itself carries over.</summary>
+        /// <summary>Call each morning: spots refill (except finite ones). The stash itself carries over.</summary>
         public void NewDay() => takenToday.Clear();
     }
 
@@ -103,15 +121,18 @@ namespace TeamBuilding.Social
         public int Food { get; }
         public int Water { get; }
         public int Materials { get; }
+        public int Firewood { get; }
 
-        public DailyQuota(int food, int water, int materials)
+        public DailyQuota(int food, int water, int materials, int firewood = 0)
         {
             Food = Math.Max(0, food);
             Water = Math.Max(0, water);
             Materials = Math.Max(0, materials);
+            Firewood = Math.Max(0, firewood);
         }
 
-        public int Target(Supply supply) => supply == Supply.Food ? Food : supply == Supply.Water ? Water : Materials;
+        public int Target(Supply supply) =>
+            supply == Supply.Food ? Food : supply == Supply.Water ? Water : supply == Supply.Firewood ? Firewood : Materials;
 
         /// <summary>
         /// The targets the stash missed. Each miss costs the leader <see cref="SocialTuning.QuotaMissRespect"/> and adds
@@ -128,6 +149,49 @@ namespace TeamBuilding.Social
                 foreach (var npc in graph.Npcs) graph.Apply(npc.Id, graph.PlayerId, d);
             }
             return missed;
+        }
+    }
+
+    /// <summary>How the evening fire went, for the campfire scene.</summary>
+    public sealed class FireResult
+    {
+        public bool Lit { get; }
+        /// <summary>Debrief lines for this evening (fewer on a cold night: people go to bed early).</summary>
+        public int LineBudget { get; }
+        /// <summary>Change toward the player per present NPC (empty when the fire was lit).</summary>
+        public IReadOnlyDictionary<string, SocialDelta> Applied { get; }
+
+        public FireResult(bool lit, int lineBudget, IReadOnlyDictionary<string, SocialDelta> applied)
+        {
+            Lit = lit;
+            LineBudget = lineBudget;
+            Applied = applied;
+        }
+    }
+
+    /// <summary>The campfire burns firewood. Light it when the player sits down, before dinner.</summary>
+    public static class CampfireFuel
+    {
+        /// <summary>
+        /// Takes <see cref="SocialTuning.CampfireFirewood"/> from the stash and lights the fire. Without enough wood the
+        /// night is cold: the wood isn't used, every present NPC gets Anger +ColdNightAnger and Respect −ColdNightRespect,
+        /// and the debrief has ColdNightLinePenalty fewer lines.
+        /// </summary>
+        public static FireResult Light(SupplyStash stash, SocialGraph graph, IEnumerable<string> presentNpcIds, SocialTuning tuning)
+        {
+            if (stash == null) throw new ArgumentNullException(nameof(stash));
+            tuning = tuning ?? new SocialTuning();
+            var applied = new Dictionary<string, SocialDelta>(StringComparer.Ordinal);
+            if (stash.TryTake(Supply.Firewood, tuning.CampfireFirewood))
+                return new FireResult(true, tuning.CampfireLineBudget, applied);
+            var d = new SocialDelta(0, -tuning.ColdNightRespect, 0, tuning.ColdNightAnger);
+            if (graph != null)
+                foreach (var id in (presentNpcIds ?? graph.Npcs.Select(n => n.Id)).Where(graph.IsNpc).Distinct())
+                {
+                    graph.Apply(id, graph.PlayerId, d);
+                    applied[id] = d;
+                }
+            return new FireResult(false, Math.Max(0, tuning.CampfireLineBudget - tuning.ColdNightLinePenalty), applied);
         }
     }
 

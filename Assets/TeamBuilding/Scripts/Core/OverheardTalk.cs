@@ -62,6 +62,18 @@ namespace TeamBuilding.Social
     public static class Candor
     {
         /// <summary>
+        /// Whether a talking NPC sees the player: line of sight, within sight range, and inside their view cone
+        /// (<see cref="SocialTuning.NpcViewAngle"/>, centred on where they face). <paramref name="angleFromFacing"/> is
+        /// the angle in degrees between the NPC's facing and the direction to the player. Pass the result to
+        /// <see cref="SpeaksFreely"/>. A player behind them can sneak close.
+        /// </summary>
+        public static bool SeesPlayer(float angleFromFacing, float distance, bool hasLineOfSight, SocialTuning tuning)
+        {
+            tuning = tuning ?? new SocialTuning();
+            return Perception.CanSee(distance, hasLineOfSight, tuning) && Math.Abs(angleFromFacing) <= tuning.NpcViewAngle / 2f;
+        }
+
+        /// <summary>
         /// A speaker who can see the player within <see cref="SocialTuning.CandorNoticeRadius"/> switches to their cover
         /// line, unless their Trust in the player is at least <see cref="SocialTuning.CandorMinTrust"/>.
         /// <paramref name="seesPlayer"/> is the NPC's own sight (line of sight from their eyes), not the camera's.

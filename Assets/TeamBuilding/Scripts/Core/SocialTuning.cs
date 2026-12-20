@@ -97,11 +97,20 @@ namespace TeamBuilding.Social
         public float RationWitnessFear = 4f;            // every other NPC at the fire, per person starved on purpose
         public float RationLeaderSacrificeRespect = 8f; // the player skips their own ration while someone is short
         public float NpcForageSeconds = 20f;            // an NPC gathers one unit this often while working
+        public int CampfireFirewood = 3;                // wood the evening fire burns
+        public float ColdNightAnger = 5f;               // no fire: every NPC at camp, toward the player
+        public float ColdNightRespect = 3f;
+        public int ColdNightLinePenalty = 2;            // fewer debrief lines on a cold night
+
+        // Key items
+        public float RadioRescueRespect = 5f;           // every NPC, when the player gets the radio working
+        public float RadioCulpritFear = 10f;            // the culprit, who hid the battery
 
         // NPC-to-NPC talks the player can overhear
         public float ConversationLineSeconds = 3f;
         public float CandorNoticeRadius = 10f;          // a speaker who sees the player this close...
         public float CandorMinTrust = 60f;              // ...switches to cover lines unless they trust the player this much
+        public float NpcViewAngle = 140f;               // degrees: a talking NPC only notices the player inside this cone (sneak up from behind)
 
         // Private talks (pull aside, DMs) and leaks
         public float PullAsideMinTrust = 45f;

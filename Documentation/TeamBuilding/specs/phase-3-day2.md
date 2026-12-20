@@ -125,10 +125,10 @@ End card as Day 1 (sign finished or not, clues found, one body-language line per
 
 Don't build these here; build them in the `survival-and-private-talk.md` PR. Do set this phase up so that PR is small:
 
-- **`RunState`** also holds a `SupplyStash`, a `PrivateTalkLog` and an `OverheardLog` (create them now; nothing uses them yet).
-- **Day 2 layout** reserves forage spots and talk spots: a spring (water) and tide pools (food) along the beach, a coconut grove (food) at the forest edge, driftwood (materials) by the log path. Each spot gets an empty marker GameObject with its id. Each has cover nearby (rock, tree or tent) within 6-10 m, so the player can sneak close enough to overhear.
+- **`RunState`** also holds a `SupplyStash`, a `KeyItemBag`, a `PrivateTalkLog` and an `OverheardLog` (create them now; nothing uses them yet).
+- **Day 2 layout** follows the grey box v2 (`level-design/island-greybox.md`, PR 10): forage spots for water, food, firewood and materials, key items, and the talk spots. Each spot gets an empty marker GameObject with its id. Each has cover nearby (rock, tree or tent) within 6-10 m, so the player can sneak close enough to overhear.
 - **Alex's snack stash** stays a `SearchSpot` here. In the next PR it becomes a private `ForageSpot` (food) that still holds C3.
-- **Campfire order** (`CampfireEvening`): sit down → *(next PR: dinner panel, `Rationing.Serve`)* → `Campfire.RunEvening` → *(next PR: `PrivateTalkLog.SpreadLeaks`)* → opener → debrief → sleep. Keep it as a list of steps, so the next PR can insert into it.
+- **Campfire order** (`CampfireEvening`): sit down → *(next PR: `CampfireFuel.Light`, then the dinner panel, `Rationing.Serve`)* → `Campfire.RunEvening` → *(next PR: `PrivateTalkLog.SpreadLeaks`)* → opener → debrief → sleep. Keep it as a list of steps, so the next PR can insert into it.
 - **Day 2 morning:** after `d2_brief`, the next PR adds the quota notification and sends NPCs to forage spots before the SOS job. Keep the job start trigger as it is (first carry, or a line near the pile).
 
 ## Acceptance

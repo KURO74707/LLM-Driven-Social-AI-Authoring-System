@@ -56,7 +56,7 @@ Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs`. The co
 | 5 s after start | App | Notification | We're saddened to hear of an incident at Team Offsite 2026. Your wellbeing matters! 💙 |
 | 15 s after start | Priya | Group chat | Team, let's keep details off the channel until we've all spoken. 🙏 |
 | 22 s after start | Morgan | Group chat | Translation: don't say anything HR can't edit. |
-| 30 s after start | App | Notification | Today's Wellness KPIs: 🥥 food 4 · 💧 water 4 · 🪢 rope for shelter 1 |
+| 30 s after start | App | Notification | Today's KPIs: 🥥 food 4 · 💧 water 4 · 🔥 firewood 3 · 🪢 rope 1 |
 | 75 s after start | Alex | DM | Heads up. Sam's telling everyone it was Morgan. Might want to listen to Sam. |
 | 140 s after start | Morgan | DM | Enjoy the title while it lasts. |
 | 6 s after rope found | Sam | DM | did u find something up there? u were gone a while |
@@ -121,7 +121,7 @@ Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs`. The co
 
 | When | From | Where | Message |
 | --- | --- | --- | --- |
-| 30 s after start | App | Notification | Today's Wellness KPIs: 🥥 food 5 · 💧 water 5 · 🪵 logs for the sign 3 |
+| 30 s after start | App | Notification | Today's KPIs: 🥥 food 5 · 💧 water 5 · 🔥 firewood 3 · 🪵 logs 3 |
 | 45 s after start | Sam | DM | morgan won't stop staring at me. can i carry with you? |
 | 110 s after start | Morgan | DM | Ask Sam to show you the photo. Then tell me I pushed him. |
 | 15 s after first log | Alex | DM | Logs are heavy. You don't need to come back to the pile. I've got it. |

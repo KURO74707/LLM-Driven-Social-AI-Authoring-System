@@ -1,7 +1,7 @@
 # Survival, overheard talks and private talks
 
 **Owner:** Claude (Core + tests, done) · Codex (Unity side) · **Spec and review:** Claude · **Playtest:** Emily
-**Status:** approved by Emily Dec 20, 2026. **Core is done** (PR from `claude/project-thread-rshts6`): `Survival.cs`, `OverheardTalk.cs`, `PrivateTalk.cs`, new `SocialTuning` fields, 19 tests in `SurvivalAndTalkTests.cs`, plus `IslandTalkContent.cs` (all lines) with 4 tests in `IslandTalkContentTests.cs`. Codex builds the Unity side.
+**Status:** approved by Emily Dec 20, 2026. **Core is done** (PR from `claude/project-thread-rshts6`): `Survival.cs`, `OverheardTalk.cs`, `PrivateTalk.cs`, new `SocialTuning` fields, 19 tests in `SurvivalAndTalkTests.cs`, plus `IslandTalkContent.cs` (all lines) with 4 tests in `IslandTalkContentTests.cs`, plus firewood and key items (`KeyItems.cs`) with 9 tests in `FirewoodAndKeyItemTests.cs`. Codex builds the Unity side.
 **Branch:** `codex/survival-and-talk`, from `claude/project-thread-kwdbm6` after the Core PR merges. PR into that branch.
 **Read first:** `AGENTS.md`, `specs/proximity-chat.md`, `specs/phase-3-day2.md`.
 
@@ -20,7 +20,7 @@ Normal rules apply: all numbers in `SocialTuning`, all authored text in assets, 
 
 | Part | Core (done) | Used on |
 | --- | --- | --- |
-| A. Survival loop | `Supply`, `ForageSpot`, `SupplyStash`, `DailyQuota`, `Rationing` | Day 1-3 daytime, every campfire |
+| A. Survival loop | `Supply`, `ForageSpot`, `SupplyStash`, `DailyQuota`, `CampfireFuel`, `Rationing`, `KeyItems`, `KeyItemBag` | Day 1-3 daytime, every campfire |
 | B. Overheard NPC talks | `NpcConversation`, `ConversationLine`, `Candor`, `OverheardLog` | Day 1-3 |
 | C. Private talks and leaks | `PullAside`, `PrivateTalk`, `PrivateTalkLog`, `LeakReport` | Day 1-3, every campfire |
 | D. The hook | content only (Day 1 beats) | Day 1 |
@@ -37,9 +37,16 @@ Keep it light. There is **one shared team stash**, and **nobody has a personal h
 
 ### Rules
 
-- **3 supplies:** `Food`, `Water`, `Materials` (wood, rope, tools).
-- **Forage spots** are places on the island where you hold E to gather 1 unit (`IslandTuning.ForageSeconds`, default 1.5 s). Each spot has a daily `Yield` and is empty once used up. It refills the next morning.
-  - Island spots: spring (water), coconut grove (food), tide pools (food), wreck debris (materials), driftwood (materials).
+- **4 supplies** (Emily, Dec 20; no bamboo): `Water`, `Food`, `Firewood`, `Materials` (rope, vines, fronds, scrap).
+- **Forage spots** are places on the island where you hold E to gather 1 unit (`IslandTuning.ForageSeconds`, default 1.5 s). Each spot has a daily `Yield` and is empty once used up. It refills the next morning. Positions are in `Documentation/TeamBuilding/level-design/island-greybox.md` (layout v2, PR 10). Each supply has sources in different directions, so the morning split sends people far apart:
+
+| Supply | Spots |
+| --- | --- |
+| Water | spring (west), rain tarps (camp, small yield), jungle stream (north) |
+| Food | coconut grove (north-east), fruit trees (jungle), tide pools (south-west, low tide only), lagoon fishing (east; needs the fishing line and 2 people), wreck cans (dock; yield 4 for the whole run, `refillsDaily: false`) |
+| Firewood | driftwood (south-west beach), west deadfall, jungle deadfall |
+| Materials | wreck debris (south), vines (jungle), palm fronds (north beach), lookout rope (C1, Day 1 only) |
+
   - **Private spots** have an `OwnerId`. Taking from one is a `Search` event on the owner, perceived by sight like any search. The main one is Alex's snack stash (food, and C3 on Day 2).
   - A spot can hold a clue (`ClueId`). The player gets it the first time they gather there.
 - **Morning quota:** the company app posts a daily target ("Hydration KPI: 5 units 🙂"). At sunset, each missed supply costs the leader `QuotaMissRespect` (5) and adds `QuotaMissAnger` (3) with every NPC.
@@ -50,9 +57,13 @@ Keep it light. There is **one shared team stash**, and **nobody has a personal h
 - **Who brought what** is tracked per actor per day (`SupplyStash.BroughtBy`), for the campfire and the receipt ("Alex brought back nothing all day").
 - The stash carries between days in `RunState`.
 
+### The fire: `CampfireFuel.Light`
+
+The evening fire burns `CampfireFirewood` (3). Call `CampfireFuel.Light` when the player sits down, before dinner. If there's enough wood, the fire is lit and the debrief has the normal `CampfireLineBudget`. If not, it's a **cold night**: the wood isn't burned, every NPC at camp gets Anger +`ColdNightAnger` (5) and Respect −`ColdNightRespect` (3), and the debrief has `ColdNightLinePenalty` (2) fewer lines because people go to bed early. Show it: a cold night has no flames and the NPCs sit hunched further from the pit. The evening card says "No fire tonight."
+
 ### Dinner at the campfire: `Rationing.Serve`
 
-When the player sits at the fire, before the debrief, a small panel lists who's present with a checkbox each, plus "You". A ration costs 1 food and 1 water. Serve in the order checked, then apply:
+After the fire, a small panel lists who's present with a checkbox each, plus "You". A ration costs 1 food and 1 water. Serve in the order checked, then apply:
 
 | Case | Toward the player |
 | --- | --- |
@@ -67,10 +78,12 @@ Record each "not fed" and "starved on purpose" in the `RunLedger` as an NPC-faci
 ### Core API
 
 ```csharp
-public enum Supply { Food, Water, Materials }
-public sealed class ForageSpot { Id, Supply, Yield, Noun, OwnerId?, ClueId?; bool IsPrivate; SocialEvent ToSearchEvent(seq, actorId, witnesses) /* null if not private */ }
-public sealed class SupplyStash { Count(Supply); Remaining(spot); bool Gather(spot, actorId, day); Add(supply, n, actorId, day); bool TryTake(supply, n); int BroughtBy(actorId, day); NewDay() }
-public sealed class DailyQuota { Food, Water, Materials; int Target(Supply); IReadOnlyList<Supply> CheckAtSunset(stash, graph, tuning) /* applies the misses */ }
+public enum Supply { Food, Water, Materials, Firewood }
+public sealed class ForageSpot { Id, Supply, Yield, Noun, OwnerId?, ClueId?, RequiredItemId?, RefillsDaily; bool IsPrivate; SocialEvent ToSearchEvent(seq, actorId, witnesses) /* null if not private */ }
+public sealed class SupplyStash { Count(Supply); Remaining(spot); bool Gather(spot, actorId, day, KeyItemBag items = null); Add(supply, n, actorId, day); bool TryTake(supply, n); int BroughtBy(actorId, day); NewDay() }
+public sealed class DailyQuota { Food, Water, Materials, Firewood; int Target(Supply); IReadOnlyList<Supply> CheckAtSunset(stash, graph, tuning) /* applies the misses */ }
+public sealed class FireResult { Lit, LineBudget, Applied }
+public static class CampfireFuel { FireResult Light(stash, graph, presentNpcIds, tuning) /* applies on a cold night */ }
 public sealed class RationResult { NpcId, Fed, OnPurpose, Applied }
 public static class Rationing { IReadOnlyList<RationResult> Serve(graph, stash, presentNpcIds, chosenNpcIds, playerEats, tuning) /* applies */; int Rations(stash) }
 ```
@@ -84,6 +97,33 @@ public static class Rationing { IReadOnlyList<RationResult> Serve(graph, stash, 
 5. Rations: fed NPCs gain Trust; with plenty left, an unchosen NPC is "on purpose" (Fear) and the others gain witness Fear.
 6. With not enough rations, an NPC left out is not "on purpose".
 7. The player skipping their ration while someone is short gives everyone Respect.
+8. (`FirewoodAndKeyItemTests`) Firewood counts toward the quota; a lit fire burns wood and keeps the full debrief; a cold night doesn't burn the wood, costs Respect and Anger, and shortens the debrief.
+
+### Key items
+
+One-off items, not part of the quota. Each is picked up once (magenta in the grey box) and goes into the player's `KeyItemBag` (in `RunState`). Show held items as icons on the phone's Evidence page.
+
+| Item | Where | What it does |
+| --- | --- | --- |
+| First-aid kit | Wrecked boat | One use. Treat an NPC (look at them, use from the phone): a `Give` event to them, witnessed by sight, scored by the Director like any gift (`KeyItems.UseFirstAidKit`). Worth most after a shove, or to someone who's hurt. |
+| Fishing line | Fisherman's hut (far north-west) | Kept, not used up. The lagoon fishing spot can only be gathered while the player holds it (`ForageSpot.RequiredItemId`); it needs 2 bodies like a job (the player + one NPC, or 2 NPCs the player has sent there). Best food yield on the island. |
+| Flare gun | Fisherman's hut | One cartridge (`KeyItems.FireFlare`). Fired while the Day 3 ship is in sight, the ship stops for the group even if the SOS sign is unfinished. Fired any other time (at the Day 2 plane, in a panic), it's wasted. Every NPC on the island sees it go up. Day 3 spec uses the result. |
+| Radio battery | Alex's snack stash, with C3 | Found when the player gathers from or searches the stash (a `Search` on Alex). It is also **evidence** (`KeyItem.Evidence`, showable like a clue): Alex hid the emergency radio's battery, so he didn't want rescue yet. Put back in the camp radio (`KeyItems.InstallRadioBattery`, culprit `alex`): rescue is called, so the Day 3 ship arrives at the start of Day 3 instead of mid-day. Every NPC gains Respect +`RadioRescueRespect` (5); Alex gains Fear +`RadioCulpritFear` (10) instead. |
+
+The radio itself is in the Day 1 supply crate (the backup hook in part D: "missing its battery pack"). Hauling the crate to camp puts the radio there.
+
+```csharp
+public sealed class KeyItem { Id, DisplayName, Description, SpotId, ClueInfo Evidence? }
+public sealed class KeyItemBag { Held; Has(id); WasUsed(id); bool Add(id); bool TryUse(id) }
+public static class KeyItems {
+    FirstAidKit, FishingLine, FlareGun, RadioBattery; IReadOnlyList<KeyItem> All(); KeyItem Get(id)
+    SocialEvent UseFirstAidKit(bag, seq, playerId, targetId, witnesses)   // null without the kit
+    bool? FireFlare(bag, shipInSight)                                      // true = ship stops, false = wasted, null = no flare
+    bool InstallRadioBattery(bag, graph, culpritId, tuning)                // applies
+}
+```
+
+Tests (done, `FirewoodAndKeyItemTests`): lagoon fishing needs the line; items are used once and don't come back; the kit is a `Give`; the radio gives Respect and scares the culprit; the battery is showable evidence.
 
 ---
 
@@ -95,7 +135,8 @@ Short **authored** conversations between two NPCs, played at a spot whether or n
 
 - A conversation has an id, a day, 2 speakers, a spot, a trigger (milestone or seconds into the day, like `StoryBeat`), and 3-6 lines. Each line has a speaker, the text, an optional **cover line**, and an optional **fact id**.
 - Speakers walk to the spot first. Lines play every `ConversationLineSeconds` (3 s). Each line goes to the chat box through `ProximityChatLog.Heard(speaker, other, text, distance, now)`. That gives clear, muffled or nothing by distance, which already exists. Bubbles only show on screen.
-- **They clam up when they notice you (`Candor`).** Before each line, if the speaker can **see** the player (sight and line of sight, from the NPC's eyes, not the camera) within `CandorNoticeRadius` (10 m), and their Trust in the player is below `CandorMinTrust` (60), they say the cover line instead ("Anyway. Nice weather."). If the line has no cover line, they go quiet until the player leaves. So to hear the truth, you sneak: come from behind rocks or trees, or stand at the edge of earshot.
+- **They clam up when they notice you (`Candor`).** Before each line, if the speaker can **see** the player within `CandorNoticeRadius` (10 m), and their Trust in the player is below `CandorMinTrust` (60), they say the cover line instead ("Anyway. Nice weather."). If the line has no cover line, they go quiet until the player leaves. So to hear the truth, you sneak: come from behind rocks or trees, from behind the speakers, or stand at the edge of earshot.
+  - "Sees" = `Candor.SeesPlayer(angleFromFacing, distance, lineOfSight, tuning)`: line of sight from the NPC's eyes (not the camera), within sight range, and inside a `NpcViewAngle` (140°) cone centred on where the NPC faces. This answers the grey box's open question: the view cone is part of the rule. It only applies to talks; witnessing physical acts stays 360° as before.
 - **Facts:** a line with a fact id, heard **clearly** and **not covered**, counts as that NPC revealing the fact (`graph.MarkRevealed(speaker, factId)`, `ledger.RecordFact`). Overhearing can unlock the same gates as being told.
 - **Outcome per conversation** for the receipt: `Heard` (at least half the lines clear and none covered), `Partial`, `Covered` (they noticed you), `Missed` (nothing heard). The ending receipt lists the talks you missed ("You missed: Morgan and Priya arguing at the spring, Day 2.").
 - A conversation runs once. If a speaker is busy (the player is talking to them, or they're carrying something), it waits up to 30 s, then is skipped and counts as `Missed`.
@@ -242,9 +283,13 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 | `RationDeliberateFear` / `RationWitnessFear` | 10 / 4 | A |
 | `RationLeaderSacrificeRespect` | 8 | A |
 | `NpcForageSeconds` | 20 | A |
+| `CampfireFirewood` | 3 | A |
+| `ColdNightAnger` / `ColdNightRespect` / `ColdNightLinePenalty` | 5 / 3 / 2 | A |
+| `RadioRescueRespect` / `RadioCulpritFear` | 5 / 10 | A (key items) |
 | `IslandTuning.ForageSeconds` | 1.5 | A |
 | `ConversationLineSeconds` | 3 | B |
 | `CandorNoticeRadius` / `CandorMinTrust` | 10 / 60 | B |
+| `NpcViewAngle` | 140 | B |
 | `PullAsideMinTrust` / `PullAsideMinRespect` / `PullAsideMinFear` | 45 / 55 / 50 | C |
 | `WhisperRadius` | 3 | C |
 | `PrivateTalkMinDistance` / `PrivateTalkMaxLines` | 12 / 4 | C |
@@ -271,7 +316,10 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 7. Make Morgan's Anger 90, then DM Morgan: Morgan posts it to the group chat.
 8. At dinner, leave Morgan out with rations to spare: Morgan's Fear and Anger rise, and the others gain a little Fear. Skip your own ration while short: everyone gains Respect.
 9. Miss the water quota: every NPC loses Respect at sunset.
-10. All EditMode tests pass (109 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
+10. Sit at the fire with 2 firewood: a cold night, 3 debrief lines, NPC Anger up. With 3+: the fire burns and the wood drops by 3.
+11. Try the lagoon without the fishing line: no gather prompt. With it and one NPC: food comes in.
+12. Search Alex's stash: C3 and the radio battery. Put the battery in the radio at camp: F1 shows Respect up for everyone and Fear up for Alex.
+13. All EditMode tests pass (118 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
 
 ## PR checklist
 
