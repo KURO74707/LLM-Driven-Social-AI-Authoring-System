@@ -68,7 +68,7 @@ namespace TeamBuilding.Social
     }
 
     /// <summary>
-    /// Authored NPC-to-NPC talks, phone moments (DMs to the player, group chat) and reactions for Days 1-2. In code
+    /// Authored NPC-to-NPC talks, phone moments (DMs to the player, group chat) and reactions for Days 1-3. In code
     /// for tests and the asset generator; designers tune the generated assets. Every line is 15 words or fewer.
     /// Every line that reveals a fact has a cover line, so the truth is only heard by a player who sneaks close.
     /// </summary>
@@ -158,14 +158,38 @@ namespace TeamBuilding.Social
                 L("morgan", "The kid. Sam's been lying since day one."),
                 L("alex", "Yeah. Sam. I'd back that.", "Yeah."),
                 L("morgan", "You'd back anything that isn't you, Alex.")
-            }, "Alex sounding out Morgan about the boat")
+            }, "Alex sounding out Morgan about the boat"),
+
+            // ---------- Day 3 (the ship, the boat) ----------
+            new NpcConversation("t3_alex_sam_dock", 3, new[] { "alex", "sam" }, "dock", null, 40, new[]
+            {
+                L("alex", "Hey, kid. That photo. Delete it, for your own good.", "Nice morning for it."),
+                L("sam", "Why? It shows Morgan.", "Morning."),
+                L("alex", "It shows a lot of things. HR loves context."),
+                L("sam", "...you're in the background, aren't you.")
+            }, "Alex telling Sam to delete the photo"),
+
+            new NpcConversation("t3_priya_alex_camp", 3, new[] { "priya", "alex" }, "camp", null, 100, new[]
+            {
+                L("priya", "Greg's laptop had your expense file open, Alex.", "Packing up, Alex?"),
+                L("alex", "Fine. Greg wanted to see me about expenses. So what?", "Almost.", "a2_audit"),
+                L("priya", "So he's dead, and your audit is cancelled."),
+                L("alex", "Careful, Priya. You told Morgan things you shouldn't have.", "Careful on the rocks.")
+            }, "Priya confronting Alex about the audit"),
+
+            new NpcConversation("t3_morgan_sam_beach", 3, new[] { "morgan", "sam" }, "beach", null, 160, new[]
+            {
+                L("morgan", "Sam. If you saw my hand, you saw I was too late.", "Sam. Boat. Now."),
+                L("sam", "...you were reaching for him. not pushing.", "ok ok."),
+                L("morgan", "Yeah. I was.")
+            }, "Morgan and Sam on the beach before the ship")
         };
 
         /// <summary>
         /// DMs to the player and group chat moments, per day. Same scheduler as the Day 0 and Day 2 beats. Day 2's
         /// list adds to <see cref="DayTwoContent.MorningBeats"/>; run both through one BeatScheduler.
         /// </summary>
-        public static IReadOnlyList<StoryBeat> PhoneBeats(int day) => day == 1 ? DayOnePhone() : day == 2 ? DayTwoPhone() : new StoryBeat[0];
+        public static IReadOnlyList<StoryBeat> PhoneBeats(int day) => day == 1 ? DayOnePhone() : day == 2 ? DayTwoPhone() : day == 3 ? DayThreePhone() : new StoryBeat[0];
 
         private static StoryBeat[] DayOnePhone() => new[]
         {
@@ -191,6 +215,16 @@ namespace TeamBuilding.Social
             new StoryBeat("d2_priya_dm", DayTwoContent.Milestones.JobDone, 10, "priya", BeatChannel.DirectMessage, "Could you send me a short statement for the report? Facts only. 🙏"),
             new StoryBeat("d2_sam_group", DayTwoContent.Milestones.JobDone, 15, "sam", BeatChannel.GroupChat, "whoever took the last granola bar i know it was u alex"),
             new StoryBeat("d2_alex_group", DayTwoContent.Milestones.JobDone, 19, "alex", BeatChannel.GroupChat, "Allegations.")
+        };
+
+        private static StoryBeat[] DayThreePhone() => new[]
+        {
+            new StoryBeat("d3_sam_dm", null, 25, "sam", BeatChannel.DirectMessage, "if i show u the photo, do u promise i'm on the boat?"),
+            new StoryBeat("d3_alex_dm", null, 60, "alex", BeatChannel.DirectMessage, "Whatever happens today, I'm a team player. You know that."),
+            new StoryBeat("d3_morgan_dm", null, 90, "morgan", BeatChannel.DirectMessage, "Boat fits four. Make sure it's the right four."),
+            new StoryBeat("d3_priya_dm", DayThreeContent.Milestones.ShipSighted, 6, "priya", BeatChannel.DirectMessage, "Whatever you decide at the boat, I'll need it documented. 🙏"),
+            new StoryBeat("d3_sam_group", DayThreeContent.Milestones.ShipSighted, 9, "sam", BeatChannel.GroupChat, "SHIP SHIP SHIP"),
+            new StoryBeat("d3_alex_group", DayThreeContent.Milestones.ShipSighted, 13, "alex", BeatChannel.GroupChat, "Great. Love that. Very excited.")
         };
 
         /// <summary>One reaction per NPC per trigger. Refusals are said out loud; screenshots are group-chat captions; the rest are DMs.</summary>

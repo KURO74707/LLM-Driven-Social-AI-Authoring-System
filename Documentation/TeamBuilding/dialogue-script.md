@@ -1,6 +1,6 @@
-# Team Building: NPC dialogue script (Days 1-2)
+# Team Building: NPC dialogue script (Days 1-3)
 
-Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs`. The code is the source; edit there (or in the generated assets) and regenerate this file.
+Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs` and `DayThreeContent.cs`. The code is the source; edit there (or in the generated assets) and regenerate this file.
 
 - **NPC talks** play at a spot whether or not the player is there. *Cover* is what the speaker says instead if they notice a player they don't trust (no cover = they go quiet). **Fact** = hearing it clearly counts as that NPC revealing the fact.
 - **Phone** = DMs to the player, group chat and app notifications, on the same timer as the story beats.
@@ -49,7 +49,7 @@ Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs`. The co
 | Priya | Took what? | (goes quiet) |  |
 | Sam | Nothing. A breath. I took a breath. | Nothing! |  |
 
-## Day 1: phone
+## Day 1: phone and story beats
 
 | When | From | Where | Message |
 | --- | --- | --- | --- |
@@ -117,18 +117,92 @@ Readable copy of `Assets/TeamBuilding/Scripts/Core/IslandTalkContent.cs`. The co
 | Alex | Yeah. Sam. I'd back that. | Yeah. |  |
 | Morgan | You'd back anything that isn't you, Alex. | (goes quiet) |  |
 
-## Day 2: phone
+## Day 2: phone and story beats
 
 | When | From | Where | Message |
 | --- | --- | --- | --- |
 | 30 s after start | App | Notification | Today's KPIs: 🥥 food 5 · 💧 water 5 · 🔥 firewood 3 · 🪵 logs 3 |
 | 45 s after start | Sam | DM | morgan won't stop staring at me. can i carry with you? |
 | 110 s after start | Morgan | DM | Ask Sam to show you the photo. Then tell me I pushed him. |
-| 15 s after first log | Alex | DM | Logs are heavy. You don't need to come back to the pile. I've got it. |
+| 15 s after first log delivered | Alex | DM | Logs are heavy. You don't need to come back to the pile. I've got it. |
 | 220 s after start | App | Notification | 📊 Quick poll: how would you rate today's teamwork? 1-5 ⭐ |
 | 10 s after job done | Priya | DM | Could you send me a short statement for the report? Facts only. 🙏 |
 | 15 s after job done | Sam | Group chat | whoever took the last granola bar i know it was u alex |
 | 19 s after job done | Alex | Group chat | Allegations. |
+
+## Day 3: NPC talks
+
+### Alex telling Sam to delete the photo
+`t3_alex_sam_dock` · at `dock` · 40 s after start of day
+
+| Who | Line | Cover (if they notice you) | Fact |
+| --- | --- | --- | --- |
+| Alex | Hey, kid. That photo. Delete it, for your own good. | Nice morning for it. |  |
+| Sam | Why? It shows Morgan. | Morning. |  |
+| Alex | It shows a lot of things. HR loves context. | (goes quiet) |  |
+| Sam | ...you're in the background, aren't you. | (goes quiet) |  |
+
+### Priya confronting Alex about the audit
+`t3_priya_alex_camp` · at `camp` · 100 s after start of day
+
+| Who | Line | Cover (if they notice you) | Fact |
+| --- | --- | --- | --- |
+| Priya | Greg's laptop had your expense file open, Alex. | Packing up, Alex? |  |
+| Alex | Fine. Greg wanted to see me about expenses. So what? | Almost. | a2_audit |
+| Priya | So he's dead, and your audit is cancelled. | (goes quiet) |  |
+| Alex | Careful, Priya. You told Morgan things you shouldn't have. | Careful on the rocks. |  |
+
+### Morgan and Sam on the beach before the ship
+`t3_morgan_sam_beach` · at `beach` · 160 s after start of day
+
+| Who | Line | Cover (if they notice you) | Fact |
+| --- | --- | --- | --- |
+| Morgan | Sam. If you saw my hand, you saw I was too late. | Sam. Boat. Now. |  |
+| Sam | ...you were reaching for him. not pushing. | ok ok. |  |
+| Morgan | Yeah. I was. | (goes quiet) |  |
+
+## Day 3: phone and story beats
+
+| When | From | Where | Message |
+| --- | --- | --- | --- |
+| 1 s after start | App | Notification | Final day of Team Offsite 2026! Checkout is at noon. 🧳 |
+| 8 s after start | Priya | Group chat | Let's agree on one statement before pickup. I'll draft it. 🙏 |
+| 13 s after start | Morgan | Group chat | Priya's drafting our memories now. |
+| 0 s after ship sighted | — | Stage | A ship on the horizon. The wrecked boat at the dock fits four. There are five of you. |
+| 4 s after ship sighted | App | Notification | 📣 Reminder: leave no colleague behind! (Capacity limits may apply.) |
+| 2 s after ship stops | Morgan | Out loud | Boat's in the water first. Then we decide who waits. |
+| 3 s after boat launched | — | Stage | Four seats. Everyone looks at you. You're the lead. |
+| 25 s after start | Sam | DM | if i show u the photo, do u promise i'm on the boat? |
+| 60 s after start | Alex | DM | Whatever happens today, I'm a team player. You know that. |
+| 90 s after start | Morgan | DM | Boat fits four. Make sure it's the right four. |
+| 6 s after ship sighted | Priya | DM | Whatever you decide at the boat, I'll need it documented. 🙏 |
+| 9 s after ship sighted | Sam | Group chat | SHIP SHIP SHIP |
+| 13 s after ship sighted | Alex | Group chat | Great. Love that. Very excited. |
+
+## Day 3: the accusation and the vote
+
+| | Morgan | Sam | Alex | Priya |
+| --- | --- | --- | --- | --- |
+| When accused | Of course. Blame the guy who tried to catch him. | please. i have a reference letter pending. | Me? I can't even open a coconut. | I'll need that accusation in writing. |
+| Votes with you (respect) | I hate this. But you're right. | ok. i trust you. | ...Fine. Boss's call. | I'll support the team lead's decision. |
+| Votes with you (fear) | Fine. Your way. For now. | whatever you say. please don't look at me like that. | Sure, sure. Whatever you want. | Noted. Under protest. |
+| Votes their own suspect | [Target]. Obviously. | it's [Target]. i know what i saw. | [Target]. We all saw the hand. | [Target], if I must. |
+| Abstains | I'm not naming anyone. | I'm not naming anyone. | I'm not naming anyone. | It was an accident. I'm not naming anyone. |
+
+[Target] is who they vote for.
+
+## Endings
+
+| Ending | Card text |
+| --- | --- |
+| Promoted | Alex stays behind. On the boat they make room for you, and back at the office they vouch for you. The app pings: "Congrats on your new role! 🎉" |
+| Right call, wrong way | Alex stays behind. On the boat nobody speaks to you. Priya logs a concern about your leadership style. |
+| Wrong person | [Stays] stays behind. Alex sits next to you on the way home and offers you a snack. |
+| Voted off the island | The vote is clear, and it's you. Four seats, four coworkers. The app pings: "Your access has been updated." |
+| Mutiny | Nobody waits for a vote. They push off without you. The app pings: "Team Offsite 2026: complete ✅" |
+| Hostile takeover | Morgan steps up. "I'll decide." The group agrees, and Morgan decides it's you. |
+
+**What really happened** (top of the receipt): Alex cut the safety rope halfway the night before, with his multitool. He wanted Greg in hospital, not dead: Greg had booked a private audit of Alex's expenses. Priya pulled Morgan aside five minutes before the fall to warn him about the layoffs, so Morgan was late to catch. Sam's photo caught Morgan reaching, too late, with Alex by the anchor tree. Alex hid the radio battery so nobody could call for help before he'd dumped the evidence.
 
 ## Reactions (any day)
 

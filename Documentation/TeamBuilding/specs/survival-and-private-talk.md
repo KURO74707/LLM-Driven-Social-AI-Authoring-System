@@ -301,7 +301,8 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 ## Changes to existing specs
 
 - **`phase-3-day2.md`:** updated Dec 20 (see its "Survival and talk" section).
-- **Day 3 (`phase-3-day3.md`, not written yet):** the receipt adds "Talks you missed", "Who you fed", and "Leaks". The vote can use who was starved (Anger) as usual through the values. No new rules.
+- **Day 3 (`phase-3-day3.md`, written Dec 20):** the receipt adds talks you missed, who you fed, and leaks; the flare, radio and SOS sign decide whether the ship stops.
+- **Day 1 (`phase-day1-update.md`, written Dec 20):** quota, the rope hook as a forage spot, Day 1 talks and phone, and the Day 1 campfire.
 - **`proximity-chat.md`:** its "Out of scope" list (NPC-to-NPC talks, whispering) is now covered by this spec.
 - **Design doc:** updated Dec 20 (core loop, player actions, days table, C1 hook, new sections Survival, NPC talks you can overhear, Private talks and leaks).
 
@@ -319,7 +320,7 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 10. Sit at the fire with 2 firewood: a cold night, 3 debrief lines, NPC Anger up. With 3+: the fire burns and the wood drops by 3.
 11. Try the lagoon without the fishing line: no gather prompt. With it and one NPC: food comes in.
 12. Search Alex's stash: C3 and the radio battery. Put the battery in the radio at camp: F1 shows Respect up for everyone and Fear up for Alex.
-13. All EditMode tests pass (118 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
+13. All EditMode tests pass (126 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
 
 ## PR checklist
 

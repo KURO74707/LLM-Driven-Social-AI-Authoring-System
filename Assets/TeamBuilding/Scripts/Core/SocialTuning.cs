@@ -128,6 +128,22 @@ namespace TeamBuilding.Social
         public float LeakToGroupMinAnger = 85f;         // a DM partner this angry posts it to the group chat
         public float LeakTrust = 8f;                    // listener's Trust lost toward the player; doubled if they were named
 
+        // Day 3 (ship, boat, accusation, vote)
+        public int DayThreeLineBudget = 8;
+        public float DayThreeShipSeconds = 240f;        // the ship appears this far into Day 3...
+        public float RadioShipSeconds = 30f;            // ...or this early if the radio called for rescue
+        public float ShipInSightSeconds = 90f;          // window to signal it (flare) before it passes
+        public float ShipMissedAnger = 8f;              // nobody signalled: it passes and comes back at dusk; every NPC toward the player
+        public float ShipMissedRespect = 6f;
+        public int BoatBodies = 3;
+        public float BoatSecondsAtRequiredEffort = 30f;
+        public int AccusationLineBudget = 3;            // the player's case at the boat
+        public float VoteFollowRespect = 60f;           // an NPC votes with the player at this Respect...
+        public float VoteFollowFear = 60f;              // ...or this Fear; otherwise they vote their own suspicion
+        public float MutinyMinFear = 60f;               // group average toward the player
+        public float MutinyMinAnger = 70f;
+        public float PromotedMinRespect = 60f;          // group average, right person accused
+
         // Player input
         public int MaxWordsPerLine = 15;
         public int MaxResponders = 2;
