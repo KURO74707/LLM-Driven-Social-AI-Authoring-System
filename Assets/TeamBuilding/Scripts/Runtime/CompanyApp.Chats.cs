@@ -95,7 +95,8 @@ public sealed partial class CompanyApp
         if (IsOpen && item == thread) RenderThread();
         else Badges();
         if (message.SenderId != GameSession.Player && (!IsOpen || message.Scripted))
-            Notify(NameOf(message.SenderId) + (item.IsGroup ? "  /  Team   " : "  /  DM   ") + message.Text);
+            Notify(NameOf(message.SenderId) + (item.IsGroup ? "  /  Team   " : "  /  DM   ") + message.Text,
+                defer: quotaRun && message.Scripted);
     }
 
     private void RenderThread()

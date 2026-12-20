@@ -26,6 +26,9 @@ public sealed class PrototypeRun : MonoBehaviour
     private GameSession game;
     private readonly Dictionary<int, SocialEvent> submitted = new Dictionary<int, SocialEvent>();
     private readonly HashSet<string> milestones = new HashSet<string>();
+    private BeatScheduler phone;
+    private float sunsetTime;
+    private readonly List<string> eveningMessages = new();
     private Stage stage = Stage.Day;
     private bool begun, wasRunning;
 
@@ -57,6 +60,9 @@ public sealed class PrototypeRun : MonoBehaviour
     private void Awake()
     {
         game = GetComponent<GameSession>();
+        // CompanyApp already posts the live quota at start, ahead of the authored 30 s reminder.
+        if (game.player.spots.Length > 0)
+            phone = new BeatScheduler(IslandTalkContent.PhoneBeats(1).Where(b => b.Id != "d1_quota"));
         foreach (var talk in IslandTalkContent.Conversations(1)) Overheard.Schedule(talk);
     }
 
@@ -81,7 +87,12 @@ public sealed class PrototypeRun : MonoBehaviour
     private string Name(string id) => id == null ? "nobody" : id == Graph.PlayerId ? PlayerName : Graph.TryGetNpc(id, out var n) ? n.DisplayName : id;
 
     /// <summary>Report a story milestone ("job_started", "job_done", IslandTalkContent.RopeFound). Each counts once.</summary>
-    public bool Milestone(string id) => id != null && milestones.Add(id);
+    public bool Milestone(string id)
+    {
+        if (id == null || !milestones.Add(id)) return false;
+        phone?.StepCompleted(id, game.Seconds);
+        return true;
+    }
     public bool Reached(string id) => milestones.Contains(id);
 
     private void OnSubmitted(SocialEvent e)
@@ -118,7 +129,30 @@ public sealed class PrototypeRun : MonoBehaviour
         }
 
         if (stage == Stage.Day && wasRunning && !game.Running) EndDayOne();
+        if (phone != null && begun && stage <= Stage.Campfire) TickPhone();
         wasRunning = game.Running;
+    }
+
+    private void TickPhone()
+    {
+        if (game.job.Active) Milestone(DayTwoContent.Milestones.JobStarted);
+        // Completing the haul stops the tide clock immediately. Keep the delayed texts readable
+        // on the sunset and campfire cards, without starting any more daytime reminders.
+        float now = game.Seconds + (stage == Stage.Day ? 0 : Time.time - sunsetTime);
+        foreach (var beat in phone.Due(now))
+        {
+            if (stage != Stage.Day && beat.AfterStep == null) continue;
+            if (beat.Channel == BeatChannel.Notification)
+            {
+                game.app.Notify(beat.Text, defer: true);
+                continue;
+            }
+            bool group = beat.Channel == BeatChannel.GroupChat;
+            string thread = group ? ChatInbox.GroupId : ChatInbox.DmId(beat.SpeakerId);
+            game.Inbox.Post(thread, beat.SpeakerId, beat.Text, true);
+            if (stage != Stage.Day)
+                eveningMessages.Add($"{(group ? "Team" : "DM")}  /  {Name(beat.SpeakerId)}: {beat.Text}");
+        }
     }
 
     // ---------- Day 1 → evening ----------
@@ -126,6 +160,8 @@ public sealed class PrototypeRun : MonoBehaviour
     private void EndDayOne()
     {
         if (stage != Stage.Day) return;
+        sunsetTime = Time.time;
+        if (game.job.State.IsComplete) Milestone(DayTwoContent.Milestones.JobDone);
         if (game.Running)
         {
             // F6: end the day early. Stop the session's clock the blunt way.
@@ -284,6 +320,7 @@ public sealed class PrototypeRun : MonoBehaviour
             case Stage.Ending: DrawEnding(); break;
             case Stage.Receipt: DrawReceipt(); break;
         }
+        if (stage == Stage.DayOver || stage == Stage.Campfire) Lines(eveningMessages);
         GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
