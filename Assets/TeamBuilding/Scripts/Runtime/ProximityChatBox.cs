@@ -221,7 +221,8 @@ public sealed class ProximityChatBox : MonoBehaviour
         var lines = IsOpen ? Log.Lines : Log.Recent(Time.time);
         viewport.gameObject.SetActive(IsOpen || lines.Count > 0);
         if (!viewport.gameObject.activeSelf) return;
-        background.enabled = IsOpen;
+        // The grey box has bright sand directly behind the transcript and gather captions.
+        background.enabled = IsOpen || game.player.spots.Length > 0;
         float height = Mathf.Max(1, Tuning.ChatVisibleLines) * (RowHeight + Gap);
         viewport.anchoredPosition = composer.anchoredPosition + Vector2.up * (IsOpen ? composer.sizeDelta.y : 0);
         float used = Gap;

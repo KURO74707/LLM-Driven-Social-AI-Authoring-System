@@ -132,12 +132,12 @@ public sealed class PlayerController : MonoBehaviour
         else if (npc && (!game.Intro || !game.Intro.Seated))
         {
             bool following = npc.Behavior == NpcBehavior.Follow;
-            bool invite = !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
+            bool invite = !npc.Meeting && !game.job.Active && (npc.Behavior == NpcBehavior.Idle || following);
             game.app.Prompt(npc.definition.displayName + "   F  Shove" + (invite ? following ? "   E  Wait here" : "   E  Walk with me" : ""));
             if (invite && use)
             {
                 foreach (var other in game.bodies)
-                    if (other != npc && other.Behavior == NpcBehavior.Follow) other.Stop();
+                    if (other != npc && other.Behavior == NpcBehavior.Follow) other.Follow();
                 npc.Follow();
             }
         }

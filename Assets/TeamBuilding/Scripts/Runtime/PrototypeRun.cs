@@ -63,7 +63,6 @@ public sealed class PrototypeRun : MonoBehaviour
         // CompanyApp already posts the live quota at start, ahead of the authored 30 s reminder.
         if (game.player.spots.Length > 0)
             phone = new BeatScheduler(IslandTalkContent.PhoneBeats(1).Where(b => b.Id != "d1_quota"));
-        foreach (var talk in IslandTalkContent.Conversations(1)) Overheard.Schedule(talk);
     }
 
     private void OnEnable()
@@ -117,6 +116,7 @@ public sealed class PrototypeRun : MonoBehaviour
             begun = true;
             Ledger.Begin(Graph, 1);
             Stash.NewDay();
+            if (game.player.spots.Length > 0) new DayOneTalks(game, this).Begin();
         }
 
         var keys = Keyboard.current;
@@ -284,6 +284,7 @@ public sealed class PrototypeRun : MonoBehaviour
         if (game.player) game.player.enabled = !on;
         if (on)
         {
+            StopAllCoroutines();
             game.app.HideForEvening();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

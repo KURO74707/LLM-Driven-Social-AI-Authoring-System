@@ -18,6 +18,10 @@ public sealed class NpcBody : MonoBehaviour
     public Willingness Willing => game.director.JobWillingness(Id, true, agendaFit);
     private Transform target;
     private Transform mark, facing;
+    private Transform partner;
+    private Vector3 meetingPoint, returnPoint;
+    public bool AtMeeting { get; private set; }
+    public bool Meeting => partner;
     private UnityEngine.UI.Text caption;
     private string lastLabel, lastSpeech;
 
@@ -39,10 +43,34 @@ public sealed class NpcBody : MonoBehaviour
         mark = null;
         Set(Behavior == NpcBehavior.Follow ? NpcBehavior.Idle : NpcBehavior.Follow);
     }
+
     public void Stop()
     {
         mark = null;
+        partner = null;
+        AtMeeting = false;
         Set(NpcBehavior.Idle);
+    }
+
+    // Suspend ordinary movement, keeping Behavior intact so even a mid-talk crate assignment
+    // takes effect when the speakers part. Never contribute to the job while away.
+    public void Meet(Vector3 point, Transform other)
+    {
+        game.job.Release(this);
+        WorkRate = 0;
+        returnPoint = transform.position;
+        partner = other;
+        meetingPoint = point;
+        Seek(point, agent.radius);
+    }
+
+    public void LeaveMeeting()
+    {
+        partner = null;
+        AtMeeting = false;
+        if (!agent.isOnNavMesh) return;
+        agent.ResetPath();
+        if (Behavior == NpcBehavior.Idle) Seek(returnPoint, agent.radius);
     }
 
     public void WalkTo(Transform destination, Transform lookAt)
@@ -68,7 +96,7 @@ public sealed class NpcBody : MonoBehaviour
     public void Respond(NpcReply reply, ChatLine heard)
     {
         if (heard != null && (!game.Intro || !game.Intro.Choosing)) Speak(heard.Text);
-        if (mark || game.Intro && game.job.Active) return;
+        if (mark || Meeting || game.Intro && game.job.Active) return;
         var action = reply.Response.action_type;
         var next = NpcBehaviorRules.FromActionType(action, Behavior, game.job.Active);
         if (action == null) return;
@@ -94,7 +122,7 @@ public sealed class NpcBody : MonoBehaviour
         game.job.Release(this);
         WorkRate = 0;
         Behavior = next;
-        if (agent.isOnNavMesh) agent.ResetPath();
+        if (!Meeting && agent.isOnNavMesh) agent.ResetPath();
         if (next == NpcBehavior.Avoid) retreat = Away(target, game.Rules.AvoidDistance);
     }
 
@@ -135,6 +163,15 @@ public sealed class NpcBody : MonoBehaviour
     private void Update()
     {
         if (!game.Running || !agent.isOnNavMesh) return;
+        if (Meeting)
+        {
+            AtMeeting = Vector3.Distance(transform.position, meetingPoint) <= game.Rules.PushTolerance;
+            if (AtMeeting) Face(partner);
+            else if (!agent.pathPending && !agent.hasPath) Seek(meetingPoint, agent.radius);
+            model.localRotation = Quaternion.identity;
+            label.text = definition.displayName;
+            return;
+        }
         if (mark)
         {
             if (!agent.pathPending && agent.remainingDistance <= game.Intro.tuning.SeatTolerance)

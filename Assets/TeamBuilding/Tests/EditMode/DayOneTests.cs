@@ -4,9 +4,11 @@ using TeamBuilding.Social;
 public class DayOneTests
 {
     [Test]
-    public void ForageHoldDefaultsToOneAndAHalfSeconds()
+    public void DayOneWorldTiming()
     {
-        Assert.That(new IslandTuning().ForageSeconds, Is.EqualTo(1.5f));
+        var rules = new IslandTuning();
+        Assert.That(rules.ForageSeconds, Is.EqualTo(1.5f));
+        Assert.That(rules.TalkWaitSeconds, Is.EqualTo(30f));
     }
 
     [Test]
