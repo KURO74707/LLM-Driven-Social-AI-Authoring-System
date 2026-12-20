@@ -13,7 +13,7 @@ After the Day 2 evening, the player wakes on Day 3. It's the last morning, and e
 
 - Emily, Dec 14: the boat fits 4 of 5; one person stays behind, and that's the player's accusation if the group goes along. Endings for the review build: Promoted, Right call wrong way, Wrong person, Mutiny, Hostile takeover. The receipt recaps the truth, what the player did, what each NPC did, and how the player moved each NPC.
 - Emily, Dec 14: vote rule. An NPC sides with the player if Respect or Fear toward the player is high enough. Otherwise they vote their own suspicion: Sam → Morgan; Morgan → the player if he knows their secret, else Sam; Priya → "accident, nobody"; Alex → Morgan.
-- Dec 20 (this spec, flag in review if Emily disagrees):
+- Dec 20 (confirmed by Emily the same day):
   - Anyone who's seen the multitool (C3) or Sam's photo (C5) suspects Alex instead.
   - Anyone who knows the player's secret and has Trust below 40 suspects the player. That adds a 6th ending, **Voted off the island**, so leaks and careless reveals of Greg's phone have a real cost.
   - The flare, the radio and the SOS sign decide whether the ship stops (from the key items in the survival spec).
