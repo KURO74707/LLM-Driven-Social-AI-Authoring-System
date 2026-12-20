@@ -16,6 +16,6 @@
 | 2d. Low-res pixel look, olive palette | [specs/art-pixel-look.md](specs/art-pixel-look.md) | Merged (PR #7) |
 | 3. Camera (over the shoulder) | [specs/phase-3.md](specs/phase-3.md) §1 | Merged (PR #3) |
 | 3a. Evening campfire + Day 2 (SOS sign, C3, C4, gossip, run ledger) | [specs/phase-3-day2.md](specs/phase-3-day2.md) | Ready for Codex (`codex/phase-3-day2`); updated Dec 20 |
-| 3a+. Survival loop, overheard NPC talks, private talks and leaks, rope hook | [specs/survival-and-private-talk.md](specs/survival-and-private-talk.md) | Core done (Claude); Unity next for Codex, after 3a |
+| 3a+. Survival loop, overheard NPC talks, private talks and leaks, rope hook | [specs/survival-and-private-talk.md](specs/survival-and-private-talk.md), lines in [dialogue-script.md](dialogue-script.md) | Core done (Claude); Unity next for Codex, after 3a |
 | 3b. Day 3, accusation and vote, endings, fact receipt | `specs/phase-3-day3.md` | Being written (Dec 15) |
 | 4. Tuning, playtests, portfolio material | not written yet | |

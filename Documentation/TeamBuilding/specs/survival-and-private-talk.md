@@ -1,7 +1,7 @@
 # Survival, overheard talks and private talks
 
 **Owner:** Claude (Core + tests, done) · Codex (Unity side) · **Spec and review:** Claude · **Playtest:** Emily
-**Status:** approved by Emily Dec 20, 2026. **Core is done** (PR from `claude/project-thread-rshts6`): `Survival.cs`, `OverheardTalk.cs`, `PrivateTalk.cs`, new `SocialTuning` fields, 19 tests in `SurvivalAndTalkTests.cs`. Codex builds the Unity side.
+**Status:** approved by Emily Dec 20, 2026. **Core is done** (PR from `claude/project-thread-rshts6`): `Survival.cs`, `OverheardTalk.cs`, `PrivateTalk.cs`, new `SocialTuning` fields, 19 tests in `SurvivalAndTalkTests.cs`, plus `IslandTalkContent.cs` (all lines) with 4 tests in `IslandTalkContentTests.cs`. Codex builds the Unity side.
 **Branch:** `codex/survival-and-talk`, from `claude/project-thread-kwdbm6` after the Core PR merges. PR into that branch.
 **Read first:** `AGENTS.md`, `specs/proximity-chat.md`, `specs/phase-3-day2.md`.
 
@@ -100,17 +100,24 @@ Short **authored** conversations between two NPCs, played at a spot whether or n
 - **Outcome per conversation** for the receipt: `Heard` (at least half the lines clear and none covered), `Partial`, `Covered` (they noticed you), `Missed` (nothing heard). The ending receipt lists the talks you missed ("You missed: Morgan and Priya arguing at the spring, Day 2.").
 - A conversation runs once. If a speaker is busy (the player is talking to them, or they're carrying something), it waits up to 30 s, then is skipped and counts as `Missed`.
 
-### Content (authored in the Day assets; first pass)
+### Content (written; `IslandTalkContent`)
 
-| Id | Day | Who, where | Gist | Fact |
-| --- | --- | --- | --- | --- |
-| `t1_priya_morgan_spring` | 1 | Priya, Morgan at the spring | Priya: "We agreed. It was an accident." Morgan: "You made me late, Priya." | `m2_priya_pulled_aside` (Morgan's line) |
-| `t1_sam_alex_grove` | 1 | Sam, Alex at the coconut grove | Sam is sure about Morgan's hand. Alex agrees a bit too fast. | none (fear lie flavour) |
-| `t2_alex_priya_stash` | 2 | Alex, Priya near the log pile | Priya mentions the "routine" incident report; Alex asks whether expenses come up in it. | `p2_layoffs_planned` (Priya) |
-| `t2_morgan_sam_beach` | 2 | Morgan, Sam on the beach | Morgan corners Sam about the photo; Sam: "I took it for the app!" | `s2_took_photo` (Sam) |
-| `t2_night_whisper` | 2 evening | Alex, Morgan behind the tents | Alex sounds out who Morgan will vote to leave behind. | none |
+All lines are written (Dec 20) in `Core/IslandTalkContent.cs`; readable copy in `Documentation/TeamBuilding/dialogue-script.md`. Generate Day 1 and Day 2 assets from it like the other content (an Editor menu "Team Building/Generate talk assets"); Runtime reads the assets.
 
-Codex writes the full lines. Keep each line under 15 words, dark-humour tone, and give every truth-revealing line a cover line.
+- `IslandTalkContent.Conversations(day)`: 4 talks on Day 1, 5 on Day 2 (2 of them in the Day 2 evening behind the tents). Spot ids: `spring`, `coconut_grove`, `wreck_debris`, `camp`, `log_pile`, `beach`, `tents`.
+- `IslandTalkContent.PhoneBeats(day)`: DMs to the player, group chat moments and quota notifications. Day 1 gets its own `BeatScheduler`; on Day 2, run them together with `DayTwoContent.MorningBeats()` in one scheduler. New milestone: `IslandTalkContent.RopeFound` (report it when C1 is picked up).
+- `IslandTalkContent.Reactions()`: one line per NPC per `ReactionTrigger`, fired with `TryFire(trigger, npcId, day, out msg)` (once per NPC, trigger and day), text through `ReactiveMessages.Fill(text, playerName, partnerName)`. Hook them up as follows:
+
+| Trigger | When Runtime calls it | Posted as |
+| --- | --- | --- |
+| `SuspicionRaised` | each `SuspicionReport` from `RecordSeen` (observer; partner = the report's partner) | DM from the observer, ~5 s later |
+| `StarvedOnPurpose` | each `RationResult` with `OnPurpose` | DM, after the debrief starts |
+| `LeakHeard` | each listener of a campfire `LeakReport` (partner = the teller) | DM, after the evening card, before sleep |
+| `PullAsideRefused` | `PullAside.Answer` returns `Refuses` | Spoken (chat box + bubble) |
+| `NoticedEavesdropping` | a conversation's outcome becomes `Covered` (the speaker who noticed) | DM, 10 s after the talk ends |
+| `Screenshot` | `PrivateTalkLog.Screenshot` returns a report | Group chat caption from the partner, then the quoted DM |
+
+DM and group chat lines from reactions are `Text` events like any other, so NPCs in the group chat witness the screenshot.
 
 ### Core API
 
@@ -264,7 +271,7 @@ Tie it to survival, so the player finds it by doing the work and not because a q
 7. Make Morgan's Anger 90, then DM Morgan: Morgan posts it to the group chat.
 8. At dinner, leave Morgan out with rations to spare: Morgan's Fear and Anger rise, and the others gain a little Fear. Skip your own ration while short: everyone gains Respect.
 9. Miss the water quota: every NPC loses Respect at sunset.
-10. All EditMode tests pass (105 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
+10. All EditMode tests pass (109 at time of writing, including `SurvivalTests`, `OverheardTests` and `PrivateTalkTests`). Zero Console errors.
 
 ## PR checklist
 
