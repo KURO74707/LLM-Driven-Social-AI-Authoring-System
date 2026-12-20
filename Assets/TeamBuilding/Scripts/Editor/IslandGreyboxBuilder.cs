@@ -58,6 +58,7 @@ public static class IslandGreyboxBuilder
     private static readonly Dictionary<string, Material> Mats = new();
     private static int occluderLayer;
     private static Transform root;
+    private static GameObject overlays;
     private static bool withGame;
 
     [MenuItem("Team Building/Build Island Grey Box (Day 1 gameplay)")]
@@ -82,6 +83,7 @@ public static class IslandGreyboxBuilder
         var rig = withGame ? ImportDayOne(scene) : null;
         if (withGame && rig == null) return;
         root = new GameObject("Island grey box").transform;
+        overlays = new GameObject("Level-test overlays (F4)");
 
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
@@ -95,11 +97,11 @@ public static class IslandGreyboxBuilder
         Camp();
         Beach();
         Woods();
-        var overlays = Talks();
+        Talks();
         Spots();
         AssignLayers();
-        if (rig != null) PlaceDayOne(rig, overlays);
-        else Rig(overlays);
+        if (rig != null) PlaceDayOne(rig);
+        else Rig();
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -202,11 +204,11 @@ public static class IslandGreyboxBuilder
             Box("Supply crate", t, new Vector3(0, .5f, -23), Vector3.one, "Materials");
             Box("C2 Greg's bag", t, new Vector3(4, .2f, -22), new Vector3(.6f, .4f, .4f), "Clue");
         }
-        Label("Crate + tide (Day 1)\nC2 Greg's bag", new Vector3(2, 2.5f, -23), .8f);
+        Label("Crate + tide (Day 1)\nC2 Greg's bag", new Vector3(2, 2.5f, -23), .8f, testOnly: true);
         // Day 2 SOS site.
         for (int i = 0; i < 3; i++)
             Box($"SOS slot {"SOS"[i]}", t, new Vector3(-5 + 5 * i, .04f, -14), new Vector3(3, .04f, 4), "Path", collider: false);
-        Label("SOS site (Day 2)", new Vector3(0, 2, -14), .9f);
+        Label("SOS site (Day 2)", new Vector3(0, 2, -14), .9f, testOnly: true);
         // Dock and wrecked boat.
         Box("Dock", t, new Vector3(31.5f, .25f, -31), new Vector3(3, .3f, 12), "Sand");
         Box("Wrecked boat", t, new Vector3(39.5f, .7f, -28.5f), new Vector3(6, 1.4f, 2.8f), "Cover", occluder: true, yaw: -15);
@@ -263,11 +265,10 @@ public static class IslandGreyboxBuilder
         ("T5", "T5 Behind the tents (night)", V(-17, 3),    V(1, 0),   "Alex",   "Morgan"),
     };
 
-    private static GameObject Talks()
+    private static void Talks()
     {
         Physics.SyncTransforms();   // the earshot rings raycast onto the geometry built so far
         var t = Group("Overheard talks");
-        var overlays = new GameObject("Level-test overlays (F4)");
         overlays.transform.SetParent(t, false);
         var rings = Group("Earshot rings", overlays.transform);
         foreach (var talk in TalkLayout)
@@ -288,7 +289,6 @@ public static class IslandGreyboxBuilder
             Ring($"{talk.id} clear 8 m", rings, spot.transform.position, 8, "Ring");
             Ring($"{talk.id} muffled 14 m", rings, spot.transform.position, 14, "RingFar");
         }
-        return overlays;
     }
 
     private static void Spots()
@@ -350,7 +350,7 @@ public static class IslandGreyboxBuilder
             CylinderLying($"Log {i + 1}", t, new Vector3(28.5f, .3f + i * .55f, -3 + i * .2f), .3f, 3.5f, 90, "Materials");
         Box("snack_stash (Alex's stash, tarp)", t, new Vector3(35, .4f, -1), new Vector3(1.6f, .8f, 1.2f), "Food");
         Box("C3 multitool", t, new Vector3(35, .85f, -1), new Vector3(.3f, .1f, .15f), "Clue");
-        Label("Alex's stash (private)\nC3 multitool", new Vector3(35, 2.4f, -1), .7f);
+        Label("Alex's stash (private)\nC3 multitool", new Vector3(35, 2.4f, -1), .7f, testOnly: true);
 
         // Pull-aside spots: pick your risk.
         PullAside(t, "Pull-aside: behind the tents (close, easy to be seen)", new Vector3(-18, 0, 7.5f));
@@ -359,7 +359,7 @@ public static class IslandGreyboxBuilder
         PullAside(t, "Pull-aside: fisherman's hut (most private, farthest)", new Vector3(-36.5f, 0, 55));
     }
 
-    private static void Rig(GameObject overlays)
+    private static void Rig()
     {
         var player = new GameObject("Grey box walker");
         player.transform.position = new Vector3(0, .1f, 3);
@@ -457,7 +457,7 @@ public static class IslandGreyboxBuilder
         return rig;
     }
 
-    private static void PlaceDayOne(DayOneRig rig, GameObject overlays)
+    private static void PlaceDayOne(DayOneRig rig)
     {
         // Same x/z as Day 1 (camp, shore and lookout didn't move); only the ground height changed.
         Physics.SyncTransforms();
@@ -572,14 +572,14 @@ public static class IslandGreyboxBuilder
     private static void KeyItem(Transform parent, string spotId, string itemId, string name, Vector3 at)
     {
         Box($"{spotId} / {itemId}", parent, at, new Vector3(.5f, .35f, .4f), "KeyItem", collider: false);
-        Label(name, at + Vector3.up * 1.4f, .6f);
+        Label(name, at + Vector3.up * 1.4f, .6f, testOnly: true);
     }
 
     private static void PullAside(Transform parent, string name, Vector3 at)
     {
         var disc = Cylinder(name, parent, at, 1.6f, .05f, "Private");
         UnityEngine.Object.DestroyImmediate(disc.GetComponent<Collider>());
-        Label(name.Replace(": ", "\n"), at + Vector3.up * 2.2f, .6f);
+        Label(name.Replace(": ", "\n"), at + Vector3.up * 2.2f, .6f, testOnly: true);
     }
 
     private static void StandIn(string talkId, string npc, Vector3 at, Vector3 forward, Transform parent)
@@ -642,10 +642,10 @@ public static class IslandGreyboxBuilder
         }
     }
 
-    private static Transform Label(string text, Vector3 at, float size)
+    private static Transform Label(string text, Vector3 at, float size, bool testOnly = false)
     {
         var go = new GameObject($"Label: {text.Split('\n')[0]}");
-        go.transform.SetParent(root.Find("Labels") ?? Group("Labels"), false);
+        go.transform.SetParent(withGame && testOnly ? overlays.transform : root.Find("Labels") ?? Group("Labels"), false);
         go.transform.position = at;
         var mesh = go.AddComponent<TextMesh>();
         mesh.text = text;
