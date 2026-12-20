@@ -12,10 +12,10 @@ using UnityEngine.SceneManagement;
 using Random = System.Random;
 
 /// <summary>
-/// Builds the island grey box (layout proposal v1, Dec 20) as a walkable test scene.
+/// Builds the island grey box (layout v2, Dec 20: ~140 x 100 m with jungle, lagoon and north beach) as a test scene.
 /// Main surface uses the Gridbox Prototype Materials "Grey1" texture; other Gridbox colours mark what matters.
 /// Import the Gridbox package from the Asset Store first; without it the builder falls back to flat colours.
-/// World axes: +X east, +Z north, 1 unit = 1 m. Coordinates match level-design/island-layout-v1.png.
+/// World axes: +X east, +Z north, 1 unit = 1 m. Coordinates match level-design/island-layout-v2.png.
 ///
 /// The Day 1 build lifts the gameplay rig out of Island_Day1.unity (GameSession with the LLM director, company app
 /// and perception; the player; the four NPCs; the crate job and its tide; the clue pickups) and drops it onto the
@@ -39,13 +39,17 @@ public static class IslandGreyboxBuilder
         ("Cliff",     new[] { "grey3", "gray3", "dark" },             new Color(.42f, .42f, .42f), false),
         ("Cover",     new[] { "grey4", "gray4", "grey3", "dark" },    new Color(.30f, .30f, .30f), false),
         ("Path",      new[] { "white", "grey2", "light" },            new Color(.88f, .88f, .86f), false),
-        ("Sea",       new[] { "blue", "cyan" },                       new Color(.28f, .48f, .70f), false),
-        ("Water",     new[] { "blue", "cyan" },                       new Color(.20f, .45f, .85f), false),
+        ("Sea",       new[] { "blue3", "blue2", "blue" },             new Color(.28f, .48f, .70f), false),
+        ("Lagoon",    new[] { "cyan", "blue2" },                      new Color(.45f, .75f, .85f), false),
+        ("Water",     new[] { "blue1", "blue" },                      new Color(.20f, .45f, .85f), false),
         ("Food",      new[] { "orange" },                             new Color(.95f, .55f, .15f), false),
+        ("Firewood",  new[] { "brown" },                              new Color(.50f, .30f, .15f), false),
         ("Materials", new[] { "yellow" },                             new Color(.95f, .85f, .25f), false),
+        ("KeyItem",   new[] { "magenta", "pink" },                    new Color(.90f, .20f, .70f), false),
         ("Clue",      new[] { "red" },                                new Color(.85f, .20f, .15f), false),
-        ("Talk",      new[] { "green" },                              new Color(.30f, .75f, .35f), false),
-        ("Private",   new[] { "purple", "violet", "pink" },           new Color(.60f, .35f, .85f), false),
+        ("Talk",      new[] { "green1", "green" },                    new Color(.30f, .75f, .35f), false),
+        ("Canopy",    new[] { "olive", "green3", "green2" },          new Color(.40f, .45f, .22f), false),
+        ("Private",   new[] { "purple", "violet" },                   new Color(.60f, .35f, .85f), false),
         ("Ring",      Array.Empty<string>(),                          new Color(.90f, .25f, .20f), true),
         ("RingFar",   Array.Empty<string>(),                          new Color(.95f, .65f, .30f), true),
     };
@@ -110,14 +114,16 @@ public static class IslandGreyboxBuilder
     private static void Terrain()
     {
         var t = Group("Terrain");
-        Box("Sand", t, new Vector3(-1, -1, 0), new Vector3(98, 2, 70), "Sand");               // x -50..48, z -35..35, top y 0
-        Box("Sea", t, new Vector3(0, -1.4f, 0), new Vector3(400, .2f, 400), "Sea", collider: false);
-        Box("Grass", t, new Vector3(-1, .025f, 12), new Vector3(90, .05f, 36), "Ground");       // x -46..44, z -6..30
+        Box("Sand", t, new Vector3(0, -1, 15), new Vector3(140, 2, 100), "Sand");              // x -70..70, z -35..65, top y 0
+        Box("Sea", t, new Vector3(0, -1.4f, 15), new Vector3(500, .2f, 500), "Sea", collider: false);
+        Box("Grass", t, new Vector3(-9, .025f, 25), new Vector3(110, .05f, 62), "Ground");      // x -64..46, z -6..56
+        Box("Lagoon (shallow, wade in)", t, new Vector3(58.5f, .05f, 5.5f), new Vector3(21, .06f, 37), "Lagoon", collider: false);
+        Label("LAGOON", new Vector3(58, 4, 14), 1.6f);
         if (!withGame) Box("Tide line", t, new Vector3(-2, .03f, -29), new Vector3(88, .06f, .4f), "Water", collider: false);
         // Invisible walls at the shore so testers can't walk off the island.
         foreach (var (c, s) in new[] {
-                     (new Vector3(-1, 5, -35.5f), new Vector3(100, 10, 1)), (new Vector3(-1, 5, 35.5f), new Vector3(100, 10, 1)),
-                     (new Vector3(-50.5f, 5, 0), new Vector3(1, 10, 72)), (new Vector3(48.5f, 5, 0), new Vector3(1, 10, 72)) })
+                     (new Vector3(0, 5, -35.5f), new Vector3(142, 10, 1)), (new Vector3(0, 5, 65.5f), new Vector3(142, 10, 1)),
+                     (new Vector3(-70.5f, 5, 15), new Vector3(1, 10, 102)), (new Vector3(70.5f, 5, 15), new Vector3(1, 10, 102)) })
         {
             var wall = new GameObject("Shore wall") { layer = 2 }.AddComponent<BoxCollider>();   // Ignore Raycast
             wall.transform.SetParent(t, false);
@@ -135,6 +141,15 @@ public static class IslandGreyboxBuilder
             new[] { V(-4, -13), V(-24, -14) },                        // beach -> driftwood
             new[] { V(-27, -16), V(-36, -25) },                       // driftwood -> tide pools
             new[] { V(4, -15), V(20, -20), V(31, -24) },              // beach -> dock
+            new[] { V(10, 7), V(30, 9), V(48, 6) },                   // camp -> lagoon
+            new[] { V(-38, 24), V(-36, 34), V(-24, 40) },             // west pass: spring -> vines
+            new[] { V(-24, 40), V(-12, 44), V(4, 47), V(18, 46) },    // jungle trail
+            new[] { V(36, 28), V(32, 36), V(18, 46) },                // east pass: grove -> fruit trees
+            new[] { V(18, 46), V(28, 51) },                           // fruit trees -> deadfall
+            new[] { V(-12, 44), V(-22, 50), V(-34, 54) },             // stream -> fisherman's hut
+            new[] { V(4, 47), V(4, 58) },                             // jungle -> north beach
+            new[] { V(-40, 18), V(-52, 10), V(-56, 6) },              // spring -> west deadfall
+            new[] { V(13, 41), V(8, 45) },                            // lookout north ramp -> trail
         };
         int n = 0;
         foreach (var path in paths)
@@ -152,6 +167,9 @@ public static class IslandGreyboxBuilder
         // Back path: along the ridge top, then down behind the spring boulders.
         Strip("Ridge back path", t, V(-5, 28.5f), V(-29, 29.5f), RidgeTop + .06f, 2, "Private");
         Ramp("Ridge back ramp", t, new Vector3(-29.5f, RidgeTop, 30), new Vector3(-43, 0, 31), 3, "Private");
+        // North ramp: the lookout is also a shortcut down into the jungle.
+        Strip("Ridge north path", t, V(4, 27), V(12, 30), RidgeTop + .06f, 2, "Path");
+        Ramp("Lookout north ramp", t, new Vector3(12.5f, RidgeTop, 30.5f), new Vector3(13, 0, 41), 3, "Path");
         Cylinder("Anchor tree", t, new Vector3(0, RidgeTop, 27.5f), .45f, 6, "Cover", occluder: true);
         // Railing with a gap where the ramp arrives.
         Box("Lookout railing W", t, new Vector3(-4.25f, RidgeTop + .5f, 18.2f), new Vector3(3.5f, 1, .2f), "Cover");
@@ -195,7 +213,7 @@ public static class IslandGreyboxBuilder
         // Driftwood beach (T4) and its single rock.
         Box("T4 cover rock", t, new Vector3(-31, 1.1f, -9), new Vector3(3, 2.2f, 3), "Cover", occluder: true, yaw: 25);
         for (int i = 0; i < 4; i++)
-            CylinderLying($"Driftwood {i + 1}", t, new Vector3(-27 + i * 1.6f, .25f, -16.5f - (i % 2)), .25f, 3, 20 + 35 * i, "Materials");
+            CylinderLying($"Driftwood {i + 1}", t, new Vector3(-27 + i * 1.6f, .25f, -16.5f - (i % 2)), .25f, 3, 20 + 35 * i, "Firewood");
         // Tide pools.
         foreach (var (p, s) in new[] { (V(-39, -28), V(3, 2)), (V(-35.5f, -29), V(2, 1.5f)), (V(-41, -25), V(2, 2)) })
             Box("Tide pool", t, new Vector3(p.x, .03f, p.y), new Vector3(s.x, .06f, s.y), "Water", collider: false);
@@ -212,12 +230,24 @@ public static class IslandGreyboxBuilder
         var t = Group("Woods (cover)");
         // Grove: dense, teaches sneaking. Keep the clearing and the log pile path open.
         Scatter(t, "Grove tree", new Rect(27, 9, 18, 21), 2.6f, 34, 11, p =>
-            Vector2.Distance(p, V(36, 24)) > 5 && !(p.x < 31.5f && p.y > 21) && DistanceToSegment(p, V(32, 1), V(36, 21)) > 2 && DistanceToSegment(p, V(28, 20), V(35, 23)) > 2);
+            Vector2.Distance(p, V(36, 24)) > 5 && DistanceToSegment(p, V(30, 9), V(48, 6)) > 2 && DistanceToSegment(p, V(36, 28), V(32, 36)) > 2 && !(p.x < 31.5f && p.y > 21) && DistanceToSegment(p, V(32, 1), V(36, 21)) > 2 && DistanceToSegment(p, V(28, 20), V(35, 23)) > 2);
         // East forest edge behind the log pile and Alex's stash.
         Scatter(t, "East tree", new Rect(37, -10, 9, 18), 2.8f, 16, 12, p =>
-            Vector2.Distance(p, V(31, -2)) > 4.5f && Vector2.Distance(p, V(35, -1)) > 2.5f);
+            DistanceToSegment(p, V(30, 9), V(48, 6)) > 2 && Vector2.Distance(p, V(31, -2)) > 4.5f && Vector2.Distance(p, V(35, -1)) > 2.5f);
         // West woods: the sneak route down to the driftwood beach.
-        Scatter(t, "West tree", new Rect(-46, -3, 15, 16), 2.8f, 20, 13, p => DistanceToSegment(p, V(-32, 18), V(-20, 12)) > 2);
+        Scatter(t, "West tree", new Rect(-66, -3, 35, 17), 2.8f, 50, 13, p =>
+            DistanceToSegment(p, V(-32, 18), V(-20, 12)) > 2 && Vector2.Distance(p, V(-56, 6)) > 4 &&
+            DistanceToSegment(p, V(-40, 18), V(-52, 10)) > 2 && DistanceToSegment(p, V(-52, 10), V(-56, 6)) > 2);
+        // Jungle interior north of the ridge: dense, with clearings at each resource and open trails between them.
+        var clearings = new[] { V(-12, 44), V(18, 46), V(-24, 40), V(28, 51), V(-36.5f, 55.5f), V(13, 41), V(4, 52) };
+        var trails = new[] { (V(-36, 34), V(-24, 40)), (V(-24, 40), V(-12, 44)), (V(-12, 44), V(4, 47)), (V(4, 47), V(18, 46)),
+                             (V(32, 36), V(18, 46)), (V(18, 46), V(28, 51)), (V(-12, 44), V(-22, 50)), (V(-22, 50), V(-34, 54)),
+                             (V(4, 47), V(4, 58)), (V(13, 41), V(8, 45)), (V(-20, 52), V(-2, 36)) };
+        Scatter(t, "Jungle tree", new Rect(-50, 33, 96, 22), 2.6f, 230, 14, p =>
+            clearings.All(c => Vector2.Distance(p, c) > 4.5f) && trails.All(s => DistanceToSegment(p, s.Item1, s.Item2) > 2));
+        // Palms along the north beach.
+        foreach (var x in new[] { -6f, 0, 8, 14, -14 })
+            Cylinder("Palm", t, new Vector3(x, 0, 59 + Mathf.Abs(x) % 3), .3f, 5, "Cover", occluder: true);
         // Bushes: chest-high cover along the intended sneak routes.
         foreach (var p in new[] { V(42, 14), V(40, 19), V(33, 27), V(39, 4), V(40, -4), V(-36, -5), V(-33, -7), V(-11, 11), V(-15, 8.5f) })
             Box("Bush", t, new Vector3(p.x, .9f, p.y), new Vector3(2, 1.8f, 2), "Cover", occluder: true, yaw: (p.x * 13) % 90);
@@ -269,8 +299,49 @@ public static class IslandGreyboxBuilder
         Forage(t, "Coconut grove (food)", new Vector3(37.5f, 0, 26.5f), "Food");
         Forage(t, "Tide pools (food)", new Vector3(-38, 0, -26), "Food");
         Forage(t, "Wreck debris (materials)", new Vector3(24, 0, -19), "Materials");
-        Forage(t, "Driftwood (materials)", new Vector3(-24.5f, 0, -16.5f), "Materials");
+        Forage(t, "Driftwood (firewood)", new Vector3(-24.5f, 0, -16.5f), "Firewood");
         Forage(t, "lookout_rope + C1 (materials)", new Vector3(2.5f, RidgeTop, 25), "Clue");
+
+        // Layout v2: more sources per supply, spread so the morning split sends people far apart.
+        Forage(t, "Rain tarps (water, small)", new Vector3(10, 0, 11.5f), "Water");
+        Box("Rain tarp", t, new Vector3(11.5f, 1.6f, 12), new Vector3(2.4f, .05f, 2), "Water", collider: false, yaw: 10);
+        Forage(t, "Jungle stream (water)", new Vector3(-10, 0, 45), "Water");
+        Strip("Stream 1", t, V(-20, 52), V(-12, 44), .05f, 2, "Water");
+        Strip("Stream 2", t, V(-12, 44), V(-2, 36), .05f, 2, "Water");
+        Forage(t, "Fruit trees (food)", new Vector3(18, 0, 46), "Food");
+        foreach (var p in new[] { V(16, 48.5f), V(20.5f, 47.5f), V(19, 43.5f) })
+        {
+            Cylinder("Fruit tree", t, new Vector3(p.x, 0, p.y), .3f, 3, "Cover", occluder: true);
+            Box("Fruit", t, new Vector3(p.x, 3.4f, p.y), new Vector3(1.8f, 1.2f, 1.8f), "Food", collider: false);
+        }
+        Forage(t, "Lagoon fishing (food, 2 people)", new Vector3(50, 0, 5), "Food");
+        Box("Fishing rock", t, new Vector3(52.5f, .4f, 5), new Vector3(2, .8f, 2), "Cover", occluder: true, yaw: 15);
+        Forage(t, "Wreck: canned food (food, finite)", new Vector3(41.5f, 0, -25), "Food");
+        Forage(t, "West deadfall (firewood)", new Vector3(-56, 0, 6), "Firewood");
+        Forage(t, "Jungle deadfall (firewood)", new Vector3(28, 0, 51), "Firewood");
+        for (int i = 0; i < 3; i++)
+        {
+            CylinderLying($"West deadfall log {i + 1}", t, new Vector3(-57.5f + i, .3f, 8 + i * .7f), .3f, 3, 30 + 40 * i, "Firewood");
+            CylinderLying($"Jungle deadfall log {i + 1}", t, new Vector3(29.5f - i, .3f, 49 + i * .7f), .3f, 3, 70 + 40 * i, "Firewood");
+        }
+        Forage(t, "Vines (materials)", new Vector3(-24, 0, 40), "Materials");
+        Forage(t, "Palm fronds (materials)", new Vector3(4, 0, 59), "Materials");
+        Label("JUNGLE", new Vector3(0, 7, 44), 1.6f);
+
+        // Fisherman's hut: far north-west, the most private spot; holds the fishing line and flare gun.
+        var hut = Group("Fisherman's hut", t);
+        Box("Hut wall N", hut, new Vector3(-36.5f, 1.25f, 58), new Vector3(7, 2.5f, .3f), "Firewood", occluder: true);
+        Box("Hut wall W", hut, new Vector3(-40, 1.25f, 55.5f), new Vector3(.3f, 2.5f, 5), "Firewood", occluder: true);
+        Box("Hut wall E", hut, new Vector3(-33, 1.25f, 55.5f), new Vector3(.3f, 2.5f, 5), "Firewood", occluder: true);
+        Box("Hut wall S (left of door)", hut, new Vector3(-38.25f, 1.25f, 53), new Vector3(3.5f, 2.5f, .3f), "Firewood", occluder: true);
+        Box("Hut wall S (right of door)", hut, new Vector3(-33.75f, 1.25f, 53), new Vector3(1.5f, 2.5f, .3f), "Firewood", occluder: true);
+        Box("Hut roof", hut, new Vector3(-36.5f, 2.65f, 55.5f), new Vector3(7.6f, .3f, 5.6f), "Cliff", occluder: true);
+        Label("Fisherman's hut", new Vector3(-36.5f, 4.5f, 55.5f), 1f);
+
+        // One-off key items (not quota).
+        KeyItem(t, "Fishing line + flare gun", new Vector3(-38.5f, .9f, 57));
+        KeyItem(t, "First-aid kit", new Vector3(40, 1.6f, -28.5f));
+        KeyItem(t, "Radio battery (hidden in Alex's stash)", new Vector3(35.6f, .9f, -1.2f));
 
         // Day 2 log pile and Alex's private stash (C3).
         for (int i = 0; i < 3; i++)
@@ -283,6 +354,7 @@ public static class IslandGreyboxBuilder
         PullAside(t, "Pull-aside: behind the tents (close, easy to be seen)", new Vector3(-18, 0, 7.5f));
         PullAside(t, "Pull-aside: lookout (can't be heard, everyone sees you)", new Vector3(-3, RidgeTop, 26));
         PullAside(t, "Pull-aside: tide pools (hidden, far from the job)", new Vector3(-36, 0, -24));
+        PullAside(t, "Pull-aside: fisherman's hut (most private, farthest)", new Vector3(-36.5f, 0, 55));
     }
 
     private static void Rig(GameObject overlays)
@@ -476,6 +548,12 @@ public static class IslandGreyboxBuilder
         Label(name, at + Vector3.up * 2.2f, .6f);
     }
 
+    private static void KeyItem(Transform parent, string name, Vector3 at)
+    {
+        Box(name, parent, at, new Vector3(.5f, .35f, .4f), "KeyItem", collider: false);
+        Label(name, at + Vector3.up * 1.4f, .6f);
+    }
+
     private static void PullAside(Transform parent, string name, Vector3 at)
     {
         var disc = Cylinder(name, parent, at, 1.6f, .05f, "Private");
@@ -518,7 +596,7 @@ public static class IslandGreyboxBuilder
             placed.Add(p);
             var tree = Group($"{name} {placed.Count}", parent);
             Cylinder("Trunk", tree, new Vector3(p.x, 0, p.y), .45f, 4.5f, "Cover", occluder: true);
-            Box("Canopy", tree, new Vector3(p.x, 5, p.y), new Vector3(3, 1.6f, 3), "Cliff", collider: false, yaw: rnd.Next(0, 90));
+            Box("Canopy", tree, new Vector3(p.x, 5, p.y), new Vector3(3, 1.6f, 3), "Canopy", collider: false, yaw: rnd.Next(0, 90));
         }
     }
 

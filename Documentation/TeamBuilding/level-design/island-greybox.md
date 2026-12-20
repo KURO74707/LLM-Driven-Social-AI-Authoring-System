@@ -1,8 +1,23 @@
-# Island grey box (layout v1)
+# Island grey box (layout v2)
 
-**Status:** first grey box for one round of testing (Dec 20). Layout approved by Emily: grow the island to ~100 x 70 m, keep camp, beach and lookout where they are.
+**Status:** grey box for testing (Dec 20). v1 (~100 x 70 m) was approved first; v2 grows it to ~140 x 100 m with more resources (Emily, Dec 20). Camp, south shore, lookout, the five talk spots and all Day 1 positions are unchanged.
 
-![Layout v1](island-layout-v1.png)
+![Layout v2](island-layout-v2.png)
+
+## Resources (v2, chosen by Emily)
+
+Four supply types, each with several sources in different directions so the morning split sends people far apart. No bamboo.
+
+| Supply | Sources (where) |
+| --- | --- |
+| Water | spring (west), rain tarps (camp, small), jungle stream (north) |
+| Food | coconut grove (north-east), fruit trees (jungle), tide pools (south-west, low tide only), lagoon fishing (east, 2 people), wreck cans (dock, finite) |
+| Firewood (new) | driftwood (south-west beach), west deadfall, jungle deadfall |
+| Materials | wreck debris (south), vines (jungle), palm fronds (north beach), lookout rope (C1) |
+
+One-off key items, not part of the quota: **first-aid kit** (wrecked boat), **fishing line + flare gun** (fisherman's hut, far north-west), **radio battery** (hidden in Alex's stash).
+
+New areas: jungle interior north of the ridge (reached by the west pass at the spring, the east pass at the grove, or the new north ramp off the lookout), north beach, east lagoon (shallow, walkable), fisherman's hut (4th pull-aside spot: most private, farthest).
 
 ## Build it
 
@@ -23,6 +38,10 @@
 | Dark grey | Cliffs, rocks, bushes, tree trunks: anything on the `Occluder` layer that blocks sight |
 | Blue | Water: spring, tide pools, sea |
 | Orange | Food forage spots, Alex's stash |
+| Brown | Firewood spots, fisherman's hut |
+| Magenta | Key items (first-aid kit, fishing line + flare gun, radio battery) |
+| Cyan | Lagoon (shallow water) |
+| Olive | Tree canopies |
 | Yellow | Materials forage spots, logs, crate |
 | Red | Clues (C1 rope, C2 bag, C3 multitool) |
 | Green | NPC stand-ins at the overheard talks (the dark nub shows which way they face) |
