@@ -87,6 +87,63 @@ namespace TeamBuilding.Social
         public float GossipMinChange = 6f;          // only acts that moved the witness at least this much (largest single value) get retold
         public int GossipMaxPerListener = 2;        // each NPC hears at most this many stories per evening
 
+        // Survival (shared stash, daily quota, dinner)
+        public float QuotaMissRespect = 5f;             // per missed supply at sunset, every NPC toward the player
+        public float QuotaMissAnger = 3f;
+        public float RationFedTrust = 3f;
+        public float RationSkippedTrust = 10f;
+        public float RationSkippedAnger = 15f;
+        public float RationDeliberateFear = 10f;        // left out while a ration was still left over
+        public float RationWitnessFear = 4f;            // every other NPC at the fire, per person starved on purpose
+        public float RationLeaderSacrificeRespect = 8f; // the player skips their own ration while someone is short
+        public float NpcForageSeconds = 20f;            // an NPC gathers one unit this often while working
+        public int CampfireFirewood = 3;                // wood the evening fire burns
+        public float ColdNightAnger = 5f;               // no fire: every NPC at camp, toward the player
+        public float ColdNightRespect = 3f;
+        public int ColdNightLinePenalty = 2;            // fewer debrief lines on a cold night
+
+        // Key items
+        public float RadioRescueRespect = 5f;           // every NPC, when the player gets the radio working
+        public float RadioCulpritFear = 10f;            // the culprit, who hid the battery
+
+        // NPC-to-NPC talks the player can overhear
+        public float ConversationLineSeconds = 3f;
+        public float CandorNoticeRadius = 10f;          // a speaker who sees the player this close...
+        public float CandorMinTrust = 60f;              // ...switches to cover lines unless they trust the player this much
+        public float NpcViewAngle = 140f;               // degrees: a talking NPC only notices the player inside this cone (sneak up from behind)
+
+        // Private talks (pull aside, DMs) and leaks
+        public float PullAsideMinTrust = 45f;
+        public float PullAsideMinRespect = 55f;
+        public float PullAsideMinFear = 50f;            // comes along, but nervous
+        public float WhisperRadius = 3f;                // private lines are heard only this close
+        public float PrivateTalkMinDistance = 12f;      // from everyone else before the talk counts as private
+        public int PrivateTalkMaxLines = 4;
+        public int PrivateSuspicionThreshold = 2;       // sightings of the player alone with the same partner
+        public float PrivateSuspicionTrust = 6f;        // observer toward the player, per sighting from the threshold on
+        public float PrivateSuspicionAnger = 4f;
+        public float PrivateSuspicionPartnerTrust = 5f; // observer toward the partner
+        public float LeakMaxTrust = 35f;                // a partner below this Trust in the player passes it on...
+        public float LeakMinAnger = 70f;                // ...or one at least this angry
+        public float LeakToGroupMinAnger = 85f;         // a DM partner this angry posts it to the group chat
+        public float LeakTrust = 8f;                    // listener's Trust lost toward the player; doubled if they were named
+
+        // Day 3 (ship, boat, accusation, vote)
+        public int DayThreeLineBudget = 8;
+        public float DayThreeShipSeconds = 240f;        // the ship appears this far into Day 3...
+        public float RadioShipSeconds = 30f;            // ...or this early if the radio called for rescue
+        public float ShipInSightSeconds = 90f;          // window to signal it (flare) before it passes
+        public float ShipMissedAnger = 8f;              // nobody signalled: it passes and comes back at dusk; every NPC toward the player
+        public float ShipMissedRespect = 6f;
+        public int BoatBodies = 3;
+        public float BoatSecondsAtRequiredEffort = 30f;
+        public int AccusationLineBudget = 3;            // the player's case at the boat
+        public float VoteFollowRespect = 60f;           // an NPC votes with the player at this Respect...
+        public float VoteFollowFear = 60f;              // ...or this Fear; otherwise they vote their own suspicion
+        public float MutinyMinFear = 60f;               // group average toward the player
+        public float MutinyMinAnger = 70f;
+        public float PromotedMinRespect = 60f;          // group average, right person accused
+
         // Player input
         public int MaxWordsPerLine = 15;
         public int MaxResponders = 2;
