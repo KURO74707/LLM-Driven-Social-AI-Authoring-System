@@ -7,8 +7,12 @@
 ## Build it
 
 1. Import **Gridbox Prototype Materials** from the Asset Store (Package Manager > My Assets). It's the only new package.
-2. **Team Building > Build Island Grey Box.** This writes `Assets/TeamBuilding/Scenes/Island_Greybox.unity` and one URP material per role in `Assets/TeamBuilding/Art/Greybox/`. The Console lists which Gridbox texture each role picked. Without the package it still builds, in flat colours.
-3. Press Play. WASD + mouse, same speed and camera as the game. Rebuilding overwrites the scene, so make hand edits in a copy.
+2. **Team Building > Build Island Grey Box (Day 1 gameplay)**. This writes `Assets/TeamBuilding/Scenes/Island_Greybox.unity` (plus its NavMesh) and one URP material per role in `Assets/TeamBuilding/Art/Greybox/`. The Console lists which Gridbox texture each role picked. Without the package it still builds, in flat colours.
+3. Start LM Studio as for Day 1, then press Play. Rebuilding overwrites the scene, so make hand edits in a copy.
+
+**What the Day 1 build brings in.** The builder lifts the gameplay rig out of `Island_Day1.unity` and drops it on the grey box at the same x/z (camp, shore and lookout didn't move), keeping each object's height above the ground. That covers the GameSession object with the LLM director, LLMClient, company app, perception and event queue; the player (`Lead`, PlayerController and camera); Morgan, Sam, Alex and Priya (NpcBody + NavMeshAgent); the crate job, its drop point and the tide; and the C1 rope and C2 phone pickups. The NavMesh is rebaked on the grey box (`Island_Greybox_NavMesh.asset`). `Island_Day1.unity` is never saved or changed. The pixel/olive art pass is off in the grey box (`GameSession.pixelArt`) so the Gridbox colours stay readable.
+
+**Walk only** (`Team Building > Build Island Grey Box (walk only)`) builds the same island with a stand-alone walker and no NPCs or LLM, for quick layout checks.
 
 ## Colour key
 
@@ -28,7 +32,7 @@
 
 - **Each talk T1-T5:** distance to the nearest speaker, what you'd hear (clear 8 m, muffled 14 m, from `ProximityChat.Hears`), and **SEEN** if a speaker would notice you (within `CandorNoticeRadius` 10 m, line of sight, inside their view angle).
 - **Pull-aside:** "private here" when every stand-in is at least 12 m away (`PrivateTalkMinDistance`).
-- **T** starts and stops a stopwatch for walk times. **R** toggles earshot rings. **F1** hides the panel. **Shift** sprints (times don't count while sprinting).
+- **F5** starts and stops a stopwatch for walk times. **F4** toggles the earshot rings and the green talk stand-ins. **F3** hides the panel. (F1, T, Enter, E, F and Tab keep their game meanings.) In walk-only mode **Shift** sprints (times don't count while sprinting).
 
 ## What to check this round
 

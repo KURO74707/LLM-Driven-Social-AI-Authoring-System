@@ -7,12 +7,15 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Level-test readout for the island grey box: what you'd hear at each overheard talk, which stand-in
 /// would notice you, whether you're far enough from everyone for a pull-aside, and a stopwatch for walk times.
-/// F1 hides the panel, R toggles earshot rings, T starts/stops the stopwatch, Left Shift sprints.
+/// F3 hides the panel, F4 toggles the overlays (earshot rings and talk stand-ins), F5 starts/stops the stopwatch.
+/// (F1, T and Enter belong to the game: debug panel and talking.)
 /// </summary>
 public sealed class GreyboxTestHud : MonoBehaviour
 {
-    public GreyboxWalker player;
-    public GameObject earshotRings;
+    [Tooltip("The player: the game's Lead (PlayerController) or the walk-only GreyboxWalker.")]
+    public Transform player;
+    [Tooltip("Earshot rings and talk stand-ins, toggled with F4.")]
+    public GameObject overlays;
 
     [Header("From specs/survival-and-private-talk.md")]
     [Tooltip("CandorNoticeRadius: a speaker who can see you this close clams up.")]
@@ -33,21 +36,23 @@ public sealed class GreyboxTestHud : MonoBehaviour
     private bool showPanel = true;
     private float stopwatchStart = -1, lastLap = -1;
     private GUIStyle style;
+    private GreyboxWalker walker;
 
     private void Start()
     {
         standIns = FindObjectsByType<GreyboxStandIn>(FindObjectsSortMode.None);
         talks = FindObjectsByType<GreyboxTalkSpot>(FindObjectsSortMode.None).OrderBy(t => t.talkId).ToArray();
         occluders = LayerMask.GetMask("Occluder");
+        if (player) walker = player.GetComponent<GreyboxWalker>();
     }
 
     private void Update()
     {
         var keys = Keyboard.current;
         if (keys == null) return;
-        if (keys.f1Key.wasPressedThisFrame) showPanel = !showPanel;
-        if (keys.rKey.wasPressedThisFrame && earshotRings) earshotRings.SetActive(!earshotRings.activeSelf);
-        if (keys.tKey.wasPressedThisFrame)
+        if (keys.f3Key.wasPressedThisFrame) showPanel = !showPanel;
+        if (keys.f4Key.wasPressedThisFrame && overlays) overlays.SetActive(!overlays.activeSelf);
+        if (keys.f5Key.wasPressedThisFrame)
         {
             if (stopwatchStart < 0) stopwatchStart = Time.time;
             else { lastLap = Time.time - stopwatchStart; stopwatchStart = -1; }
@@ -69,14 +74,15 @@ public sealed class GreyboxTestHud : MonoBehaviour
         if (!showPanel || !player) return;
         style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 15, richText = true, wordWrap = false };
 
-        var p = player.transform.position;
+        var p = player.position;
+        bool sprinting = walker && walker.Sprinting;
         var target = p + Vector3.up * targetHeight;
         var text = new StringBuilder();
-        text.AppendLine("<b>Island grey box</b>   F1 panel · R rings · T stopwatch · Shift sprint · Esc cursor");
+        text.AppendLine("<b>Island grey box</b>   F3 panel · F4 rings + stand-ins · F5 stopwatch");
         text.AppendLine($"Position  x {p.x:0}  z {p.z:0}  height {p.y:0.0} m");
         string watch = stopwatchStart >= 0 ? $"<color=#ffd75e>running {Time.time - stopwatchStart:0.0} s</color>"
-            : lastLap >= 0 ? $"last {lastLap:0.0} s" : "press T to start";
-        text.AppendLine($"Stopwatch  {watch}{(player.Sprinting ? "  <color=#ff8a5e>(sprinting: not a fair time)</color>" : "")}");
+            : lastLap >= 0 ? $"last {lastLap:0.0} s" : "press F5 to start";
+        text.AppendLine($"Stopwatch  {watch}{(sprinting ? "  <color=#ff8a5e>(sprinting: not a fair time)</color>" : "")}");
 
         float nearest = standIns.Length == 0 ? float.PositiveInfinity
             : standIns.Min(s => Vector3.Distance(Flat(s.transform.position), Flat(p)));

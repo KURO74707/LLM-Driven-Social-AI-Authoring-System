@@ -4,8 +4,11 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Unity.AI.Navigation;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using Random = System.Random;
 
 /// <summary>
@@ -13,12 +16,18 @@ using Random = System.Random;
 /// Main surface uses the Gridbox Prototype Materials "Grey1" texture; other Gridbox colours mark what matters.
 /// Import the Gridbox package from the Asset Store first; without it the builder falls back to flat colours.
 /// World axes: +X east, +Z north, 1 unit = 1 m. Coordinates match level-design/island-layout-v1.png.
+///
+/// The Day 1 build lifts the gameplay rig out of Island_Day1.unity (GameSession with the LLM director, company app
+/// and perception; the player; the four NPCs; the crate job and its tide; the clue pickups) and drops it onto the
+/// grey box, keeping each object's height above the ground. Island_Day1.unity itself is never saved or changed.
 /// </summary>
 public static class IslandGreyboxBuilder
 {
     private const string ScenePath = "Assets/TeamBuilding/Scenes/Island_Greybox.unity";
     private const string MaterialFolder = "Assets/TeamBuilding/Art/Greybox";
     private const string ControlsPath = "Assets/TeamBuilding/Input/TeamBuilding.inputactions";
+    private const string DayOnePath = "Assets/TeamBuilding/Scenes/Island_Day1.unity";
+    private const string NavMeshPath = "Assets/TeamBuilding/Scenes/Island_Greybox_NavMesh.asset";
     private const float MetresPerTile = 1f;   // one texture repeat per metre, on every face
     private const float RidgeTop = 6f;
 
@@ -44,10 +53,17 @@ public static class IslandGreyboxBuilder
     private static readonly Dictionary<string, Material> Mats = new();
     private static int occluderLayer;
     private static Transform root;
+    private static bool withGame;
 
-    [MenuItem("Team Building/Build Island Grey Box")]
-    public static void Build()
+    [MenuItem("Team Building/Build Island Grey Box (Day 1 gameplay)")]
+    public static void BuildWithGame() => Build(true);
+
+    [MenuItem("Team Building/Build Island Grey Box (walk only)")]
+    public static void BuildWalkOnly() => Build(false);
+
+    private static void Build(bool game)
     {
+        withGame = game;
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Island grey box",
@@ -58,6 +74,8 @@ public static class IslandGreyboxBuilder
         BuildMaterials(out int fromGridbox);
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var rig = withGame ? ImportDayOne(scene) : null;
+        if (withGame && rig == null) return;
         root = new GameObject("Island grey box").transform;
 
         var sun = new GameObject("Sun").AddComponent<Light>();
@@ -72,16 +90,19 @@ public static class IslandGreyboxBuilder
         Camp();
         Beach();
         Woods();
-        var rings = Talks();
+        var overlays = Talks();
         Spots();
-        Rig(rings);
+        AssignLayers();
+        if (rig != null) PlaceDayOne(rig, overlays);
+        else Rig(overlays);
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.Refresh();
         Debug.Log($"[GREYBOX] Built {ScenePath}. {fromGridbox}/{Roles.Count(r => !r.unlit)} materials use Gridbox textures" +
                   (fromGridbox == 0 ? " (package not found: flat colours). Import Gridbox Prototype Materials and rebuild." : ".") +
-                  " Press Play: WASD + mouse, F1 panel, R earshot rings, T stopwatch.");
+                  (withGame ? " Day 1 gameplay is in: start LM Studio, then press Play." : " Press Play to walk it.") +
+                  " F3 test panel, F4 rings + stand-ins, F5 stopwatch.");
     }
 
     // ---------------------------------------------------------------- layout
@@ -92,7 +113,7 @@ public static class IslandGreyboxBuilder
         Box("Sand", t, new Vector3(-1, -1, 0), new Vector3(98, 2, 70), "Sand");               // x -50..48, z -35..35, top y 0
         Box("Sea", t, new Vector3(0, -1.4f, 0), new Vector3(400, .2f, 400), "Sea", collider: false);
         Box("Grass", t, new Vector3(-1, .025f, 12), new Vector3(90, .05f, 36), "Ground");       // x -46..44, z -6..30
-        Box("Tide line", t, new Vector3(-2, .03f, -29), new Vector3(88, .06f, .4f), "Water", collider: false);
+        if (!withGame) Box("Tide line", t, new Vector3(-2, .03f, -29), new Vector3(88, .06f, .4f), "Water", collider: false);
         // Invisible walls at the shore so testers can't walk off the island.
         foreach (var (c, s) in new[] {
                      (new Vector3(-1, 5, -35.5f), new Vector3(100, 10, 1)), (new Vector3(-1, 5, 35.5f), new Vector3(100, 10, 1)),
@@ -157,8 +178,11 @@ public static class IslandGreyboxBuilder
     {
         var t = Group("Beach and shore");
         // Day 1 job and C2.
-        Box("Supply crate", t, new Vector3(0, .5f, -23), Vector3.one, "Materials");
-        Box("C2 Greg's bag", t, new Vector3(4, .2f, -22), new Vector3(.6f, .4f, .4f), "Clue");
+        if (!withGame)   // the Day 1 build brings the real crate job and the C2 pickup
+        {
+            Box("Supply crate", t, new Vector3(0, .5f, -23), Vector3.one, "Materials");
+            Box("C2 Greg's bag", t, new Vector3(4, .2f, -22), new Vector3(.6f, .4f, .4f), "Clue");
+        }
         Label("Crate + tide (Day 1)\nC2 Greg's bag", new Vector3(2, 2.5f, -23), .8f);
         // Day 2 SOS site.
         for (int i = 0; i < 3; i++)
@@ -212,8 +236,9 @@ public static class IslandGreyboxBuilder
     {
         Physics.SyncTransforms();   // the earshot rings raycast onto the geometry built so far
         var t = Group("Overheard talks");
-        var rings = new GameObject("Earshot rings");
-        rings.transform.SetParent(t, false);
+        var overlays = new GameObject("Level-test overlays (F4)");
+        overlays.transform.SetParent(t, false);
+        var rings = Group("Earshot rings", overlays.transform);
         foreach (var talk in TalkLayout)
         {
             var spot = new GameObject(talk.label).AddComponent<GreyboxTalkSpot>();
@@ -224,14 +249,14 @@ public static class IslandGreyboxBuilder
 
             var forward = new Vector3(talk.facing.x, 0, talk.facing.y).normalized;
             var side = Vector3.Cross(Vector3.up, forward);
-            StandIn(talk.id, talk.a, spot.transform.position - side * .7f, forward, spot.transform);
-            StandIn(talk.id, talk.b, spot.transform.position + side * .7f, forward, spot.transform);
+            StandIn(talk.id, talk.a, spot.transform.position - side * .7f, forward, overlays.transform);
+            StandIn(talk.id, talk.b, spot.transform.position + side * .7f, forward, overlays.transform);
             Label($"{talk.label}\n{talk.a} + {talk.b}", spot.transform.position + Vector3.up * 3.2f, .8f);
 
-            Ring($"{talk.id} clear 8 m", rings.transform, spot.transform.position, 8, "Ring");
-            Ring($"{talk.id} muffled 14 m", rings.transform, spot.transform.position, 14, "RingFar");
+            Ring($"{talk.id} clear 8 m", rings, spot.transform.position, 8, "Ring");
+            Ring($"{talk.id} muffled 14 m", rings, spot.transform.position, 14, "RingFar");
         }
-        return rings;
+        return overlays;
     }
 
     private static void Spots()
@@ -260,7 +285,7 @@ public static class IslandGreyboxBuilder
         PullAside(t, "Pull-aside: tide pools (hidden, far from the job)", new Vector3(-36, 0, -24));
     }
 
-    private static void Rig(GameObject rings)
+    private static void Rig(GameObject overlays)
     {
         var player = new GameObject("Grey box walker");
         player.transform.position = new Vector3(0, .1f, 3);
@@ -291,8 +316,154 @@ public static class IslandGreyboxBuilder
         if (!walker.controls) Debug.LogError($"[GREYBOX] Missing input actions at {ControlsPath}.");
 
         var hud = new GameObject("Grey box test HUD").AddComponent<GreyboxTestHud>();
-        hud.player = walker;
-        hud.earshotRings = rings;
+        hud.player = walker.transform;
+        hud.overlays = overlays;
+    }
+
+    // ---------------------------------------------------------------- Day 1 gameplay
+
+    private sealed class DayOneRig
+    {
+        public readonly List<GameObject> roots = new();
+        public readonly Dictionary<GameObject, float> heightAboveGround = new();
+        public GameSession session;
+    }
+
+    /// <summary>
+    /// Opens Island_Day1 next to the new scene, finds every root that carries gameplay (and everything those
+    /// scripts reference), records how high each sits above the Day 1 ground, then moves them into the grey box
+    /// and closes Island_Day1 without saving.
+    /// </summary>
+    private static DayOneRig ImportDayOne(Scene target)
+    {
+        if (!File.Exists(DayOnePath))
+        {
+            Debug.LogError($"[GREYBOX] {DayOnePath} not found; can't bring in the Day 1 gameplay.");
+            return null;
+        }
+        var day = EditorSceneManager.OpenScene(DayOnePath, OpenSceneMode.Additive);
+        var rig = new DayOneRig();
+        var gameplay = new[] { typeof(GameSession), typeof(PlayerController), typeof(NpcBody), typeof(EvidencePickup), typeof(CrateJob) };
+        var queue = new Queue<GameObject>(day.GetRootGameObjects().Where(r => gameplay.Any(t => r.GetComponentInChildren(t, true))));
+        // Pull in whatever the gameplay scripts point at (camera, crate drop point, tide...), transitively.
+        while (queue.Count > 0)
+        {
+            var go = queue.Dequeue();
+            if (rig.roots.Contains(go)) continue;
+            rig.roots.Add(go);
+            foreach (var behaviour in go.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (!behaviour) continue;
+                var it = new SerializedObject(behaviour).GetIterator();
+                while (it.Next(true))
+                {
+                    if (it.propertyType != SerializedPropertyType.ObjectReference || !it.objectReferenceValue) continue;
+                    var other = it.objectReferenceValue switch { GameObject g => g, Component c => c.gameObject, _ => null };
+                    if (other && other.scene == day && !rig.roots.Contains(other.transform.root.gameObject))
+                        queue.Enqueue(other.transform.root.gameObject);
+                }
+            }
+        }
+        rig.session = rig.roots.Select(r => r.GetComponentInChildren<GameSession>(true)).FirstOrDefault(s => s);
+        if (!rig.session)
+        {
+            Debug.LogError("[GREYBOX] No GameSession in Island_Day1; can't bring in the Day 1 gameplay.");
+            EditorSceneManager.CloseScene(day, true);
+            return null;
+        }
+
+        Physics.SyncTransforms();
+        foreach (var go in rig.roots.Where(Grounded))
+            if (Ground(go.transform.position, rig.roots, out float y))
+                rig.heightAboveGround[go] = go.transform.position.y - y;
+
+        foreach (var go in rig.roots) SceneManager.MoveGameObjectToScene(go, target);
+        EditorSceneManager.CloseScene(day, true);
+        Debug.Log($"[GREYBOX] Brought in from Day 1: {string.Join(", ", rig.roots.Select(r => r.name))}");
+        return rig;
+    }
+
+    private static void PlaceDayOne(DayOneRig rig, GameObject overlays)
+    {
+        // Same x/z as Day 1 (camp, shore and lookout didn't move); only the ground height changed.
+        Physics.SyncTransforms();
+        foreach (var pair in rig.heightAboveGround)
+            if (Ground(pair.Key.transform.position, rig.roots, out float y))
+            {
+                var p = pair.Key.transform.position;
+                pair.Key.transform.position = new Vector3(p.x, y + pair.Value, p.z);
+            }
+
+        // The tide is a flat sheet: keep it just above the sand instead of Day 1's sunken start.
+        var job = rig.roots.Select(r => r.GetComponentInChildren<CrateJob>(true)).FirstOrDefault(j => j);
+        if (job && job.tide && Ground(job.tide.position, rig.roots, out float shore))
+            job.tide.position = new Vector3(job.tide.position.x, shore + .03f, job.tide.position.z);
+
+        rig.session.pixelArt = false;   // keep the Gridbox colours readable
+        EditorUtility.SetDirty(rig.session);
+        foreach (var light in rig.roots.SelectMany(r => r.GetComponentsInChildren<Light>(true)))
+            if (light.type == LightType.Directional) light.enabled = false;   // the grey box has its own sun
+
+        BakeNavMesh(rig);
+
+        var hud = new GameObject("Grey box test HUD").AddComponent<GreyboxTestHud>();
+        hud.player = rig.session.player ? rig.session.player.transform : null;
+        hud.overlays = overlays;
+    }
+
+    /// <summary>Rebakes the session's NavMeshSurface on the grey box ground into its own asset (Day 1's stays as is).</summary>
+    private static void BakeNavMesh(DayOneRig rig)
+    {
+        var surface = rig.roots.Select(r => r.GetComponentInChildren<NavMeshSurface>(true)).FirstOrDefault(s => s);
+        if (!surface)
+        {
+            surface = rig.session.gameObject.AddComponent<NavMeshSurface>();
+            surface.collectObjects = CollectObjects.All;
+            surface.useGeometry = NavMeshCollectGeometry.RenderMeshes;
+        }
+        surface.layerMask = occluderLayer >= 0 ? 1 << occluderLayer : ~0;   // the grey box's solid geometry
+        surface.navMeshData = null;
+        surface.BuildNavMesh();
+        if (!surface.navMeshData)
+        {
+            Debug.LogError("[GREYBOX] NavMesh bake failed; NPCs won't be able to walk.");
+            return;
+        }
+        AssetDatabase.DeleteAsset(NavMeshPath);
+        AssetDatabase.CreateAsset(surface.navMeshData, NavMeshPath);
+        EditorUtility.SetDirty(surface);
+        foreach (var agent in rig.roots.SelectMany(r => r.GetComponentsInChildren<NavMeshAgent>(true)))
+            if (!NavMesh.SamplePosition(agent.transform.position, out _, 2, NavMesh.AllAreas))
+                Debug.LogWarning($"[GREYBOX] {agent.name} starts off the NavMesh at {agent.transform.position}.");
+    }
+
+    // The session object and the camera place themselves; everything else sits on the ground.
+    private static bool Grounded(GameObject go) => !go.GetComponent<GameSession>() && !go.GetComponent<Camera>();
+
+    private static bool Ground(Vector3 at, List<GameObject> ignore, out float y)
+    {
+        var hits = Physics.RaycastAll(at + Vector3.up * 30, Vector3.down, 80, ~0, QueryTriggerInteraction.Ignore)
+            .Where(h => !ignore.Contains(h.collider.transform.root.gameObject) && h.collider.gameObject.layer != 2)
+            .OrderBy(h => h.distance).ToList();
+        // Prefer the highest surface at or below the object (so a clue on the lookout lands on the lookout).
+        var below = hits.Where(h => h.point.y <= at.y + .5f).ToList();
+        var hit = below.Count > 0 ? below[0] : hits.LastOrDefault();
+        y = hit.collider ? hit.point.y : 0;
+        return hit.collider;
+    }
+
+    /// <summary>
+    /// Solid geometry (anything with a collider and a renderer) goes on the Occluder layer: it blocks sight for
+    /// PerceptionService and Candor, stops the camera clipping, and is what the NavMesh is baked from, like Day 1.
+    /// Decoration without colliders (canopies, signs, labels, rings, stand-ins, sea) goes on Ignore Raycast.
+    /// </summary>
+    private static void AssignLayers()
+    {
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+        {
+            var solid = r.GetComponent<Collider>() && r.GetComponent<Collider>().enabled;
+            r.gameObject.layer = solid && occluderLayer >= 0 ? occluderLayer : 2;
+        }
     }
 
     // ---------------------------------------------------------------- pieces
@@ -326,6 +497,7 @@ public static class IslandGreyboxBuilder
         body.transform.localPosition = Vector3.up * .9f;
         body.transform.localScale = new Vector3(.6f, .9f, .6f);
         body.GetComponent<Renderer>().sharedMaterial = Mats["Talk"];
+        UnityEngine.Object.DestroyImmediate(body.GetComponent<Collider>());   // markers only: no blocking, no NavMesh
         var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
         nose.name = "Facing";
         UnityEngine.Object.DestroyImmediate(nose.GetComponent<Collider>());
