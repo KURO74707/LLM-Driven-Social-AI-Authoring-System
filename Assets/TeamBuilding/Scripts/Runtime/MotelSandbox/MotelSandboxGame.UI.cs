@@ -168,7 +168,7 @@ namespace MotelSandbox
             sField = new GUIStyle(GUI.skin.textField) { fontSize = 20, padding = new RectOffset(10, 10, 8, 8), normal = { background = tField, textColor = cream }, focused = { background = tField, textColor = cream } };
             sButton = new GUIStyle(GUI.skin.button) { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 8, 6, 6), normal = { background = tCard, textColor = cream }, hover = { background = tBarBg, textColor = Color.white } };
             sButtonOn = new GUIStyle(sButton) { normal = { background = tBarBg, textColor = Color.white } };
-            sToast = new GUIStyle(sText) { fontSize = 20, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 8, 8), normal = { background = tPanel, textColor = cream } };
+            sToast = new GUIStyle(sText) { fontSize = 20, wordWrap = false, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 8, 8), normal = { background = tPanel, textColor = cream } };
         }
 
         private void OnGUI()
@@ -273,7 +273,7 @@ namespace MotelSandbox
         {
             var oldMatrix = GUI.matrix;
             var oldColor = GUI.color;
-            GUIUtility.RotateAroundPivot(45f, at);
+            GUIUtility.RotateAroundPivot(45f, oldMatrix.MultiplyPoint(at)); // pivot in screen space: the GUI matrix is scaled
             GUI.color = new Color(c.r, c.g, c.b, c.a * oldColor.a);
             GUI.DrawTexture(new Rect(at.x - 8, at.y - 8, 16, 16), tWhite);
             GUI.matrix = oldMatrix;
