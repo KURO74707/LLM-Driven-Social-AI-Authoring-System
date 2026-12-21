@@ -60,6 +60,16 @@ Conventions:
 - Log with a bracketed tag: `[SOCIAL DIRECTOR]`, `[JOB]`, `[EVIDENCE]`.
 - No new third-party packages without asking Emily.
 
+## Design and engine skills
+
+`.claude/skills/` holds installed community skills for game design and Unity work, next to our own `review-phase-pr`. Claude Code loads them automatically. Codex: when a task matches one, open its `SKILL.md` and follow it.
+
+- Design: `game-design-theory` (MDA, player types, flow, rewards), `level-design`, `game-feel`, `game-ui-ux`, `camera-systems`, `survival-crafting`.
+- NPCs and talk: `game-ai`, `ai-behavior-trees-utility-ai`, `dialogue-systems`.
+- Unity: `unity-csharp-scripting`, `unity-input-system`, `unity-physics`, `unity-navmesh`, `unity-animation`, `unity-scriptableobjects`, and others named `unity-*`.
+
+Where a skill disagrees with this file or a spec, this file and the spec win. Sources and licenses are in `.claude/skills/THIRD-PARTY-SKILLS.md`.
+
 ## Git
 
 - Never commit to `main` directly. One branch per phase or fix: `codex/<phase>-<topic>` for Codex, `claude/<topic>` for Claude.
