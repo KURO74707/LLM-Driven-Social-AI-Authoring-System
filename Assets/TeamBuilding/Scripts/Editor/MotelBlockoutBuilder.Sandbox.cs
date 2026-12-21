@@ -58,6 +58,8 @@ public static partial class MotelBlockoutBuilder
         if (model != null && string.IsNullOrEmpty(model.stringValue)) model.stringValue = DefaultModel;
         // Allow enough tokens for both speakers and a complete structured response.
         so.FindProperty("maxTokens").intValue = 512;
+        var temperature = so.FindProperty("temperature");
+        if (temperature != null) temperature.floatValue = .95f; // a bit more variety in replies
         so.ApplyModifiedPropertiesWithoutUndo();
 
         var game = new GameObject("Motel sandbox game").AddComponent<MotelSandboxGame>();
@@ -181,12 +183,15 @@ public static partial class MotelBlockoutBuilder
         {
             Npc(group, stops, MotelCast.Juno, "Juno", new Vector3(-8.6f, 0, -5.05f), new[]
             {
-                (new Vector3(-8.6f, 0, -5.05f), 180f),   // behind the front desk
-                (new Vector3(-10.0f, 0, -7.6f), 270f),   // at the back counter / recorder
-                (new Vector3(-8.0f, 0, -5.05f), 180f),
-                (new Vector3(-4.5f, 0, -7.0f), 90f),     // stepping out the door
+                // After the check-in intro she searches for Otto's key ring, then loops back to the desk.
+                (new Vector3(-10.0f, 0, -7.6f), 270f),   // back counter
+                (new Vector3(6.0f, 0, 7.0f), 0f),        // room 4 (Otto's last stop)
+                (new Vector3(10.2f, 0, 7.6f), 0f),       // tool shed
+                (new Vector3(9f, 0, .1f), 0f),           // Otto's pickup
+                (new Vector3(-8.6f, 0, -5.05f), 180f),   // back behind the front desk
             }),
-            Npc(group, stops, MotelCast.Rook, "Rook", new Vector3(6.6f, 0, 7.0f), new[]
+            // Rook starts at the front desk, ahead of the traveller in the check-in line.
+            Npc(group, stops, MotelCast.Rook, "Rook", new Vector3(-8.6f, 0, -7.15f), new[]
             {
                 (new Vector3(6.6f, 0, 7.0f), 180f),      // outside room 4
                 (new Vector3(4.6f, 0, 4.6f), 135f),      // keeping an eye on the crate
@@ -253,7 +258,8 @@ public static partial class MotelBlockoutBuilder
     private static MotelPlayer SandboxPlayer()
     {
         var player = new GameObject("Player (traveller)");
-        player.transform.SetPositionAndRotation(new Vector3(-3.2f, .05f, -9.2f), Quaternion.Euler(0, 20, 0));
+        // In line behind Rook at the front desk; nobody behind you.
+        player.transform.SetPositionAndRotation(new Vector3(-7.3f, .05f, -7.6f), Quaternion.Euler(0, 290, 0));
         var motor = player.AddComponent<CharacterController>();
         motor.height = 1.8f;
         motor.center = Vector3.up * .9f;

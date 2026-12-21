@@ -55,6 +55,7 @@ namespace MotelSandbox
         private readonly Dictionary<string, float> argueReadyAt = new();
         private readonly Dictionary<string, float> sabotageHitAt = new();
         private readonly System.Random rng = new();
+        private readonly Dictionary<string, IntentKind> grudge = new();
 
         private void Awake()
         {
@@ -65,8 +66,9 @@ namespace MotelSandbox
 
         private void Start()
         {
-            Toast("Talk to the guests and staff. Enter to talk, P for your phone, E to inspect, Tab for the panel.", 8f);
+            Toast("Enter to talk   ·   Tab phone and notes   ·   E inspect", 8f);
             if (llm == null) { useLLM = false; LlmStatus = "no LLMClient: offline lines"; }
+            StartCoroutine(CheckInIntro());
         }
 
         private MotelNpc Npc(string id) => npcs.FirstOrDefault(n => n && n.npcId == id);
@@ -81,6 +83,7 @@ namespace MotelSandbox
             UpdateCrate();
             UpdatePour();
             UpdateAmbient();
+            UpdateCheckIn();
             Pump();
         }
 
@@ -91,10 +94,35 @@ namespace MotelSandbox
             var kb = Keyboard.current;
             if (kb == null) return;
             if (kb.f9Key.wasPressedThisFrame) { ResetEvening(); return; }
-            if (typing || phoneOpen) return;
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) OpenChat();
-            else if (kb.pKey.wasPressedThisFrame) OpenPhone();
-            else if (kb.tabKey.wasPressedThisFrame) showPanel = !showPanel;
+            if (kb.f1Key.wasPressedThisFrame) showPanel = !showPanel;
+            bool enter = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+            bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+            if (typing)
+            {
+                // Read in Update (not OnGUI): the text field swallows Enter before IMGUI events reach us.
+                if (Time.frameCount == openedFrame) return;
+                if (kb.escapeKey.wasPressedThisFrame) CloseChat();
+                else if (enter)
+                {
+                    string text = draft;
+                    CloseChat();
+                    if (!string.IsNullOrWhiteSpace(text)) PlayerSays(text, shift);
+                }
+                return;
+            }
+            if (phoneOpen)
+            {
+                if (Time.frameCount == openedFrame) return;
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) ClosePhone();
+                else if (enter && phoneTab == 0 && phoneContact != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(phoneDraft)) SendText(phoneContact, phoneDraft);
+                    phoneDraft = "";
+                }
+                return;
+            }
+            if (enter) OpenChat();
+            else if (kb.tabKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame) OpenPhone();
             else if (kb.eKey.wasPressedThisFrame) Inspect();
         }
 
@@ -155,6 +183,7 @@ namespace MotelSandbox
             if (!to) return;
 
             to.HoldFor(player.transform, 14f);
+            State.Mind(to.npcId).TalkedWithPlayer("Traveller", whisper ? $"(whispering) {text}" : text);
             thinking[to.npcId] = Time.time;
             var channel = whisper ? Channel.Whisper : Channel.Aloud;
             string id = to.npcId;
@@ -162,7 +191,7 @@ namespace MotelSandbox
             {
                 Label = $"{MotelCast.NameOf(id)} replies",
                 Priority = 2,
-                System = SandboxPrompts.NpcSystem(State, id, to.Doing),
+                System = SandboxPrompts.NpcSystem(State, id, to.Doing, Topic(id)),
                 User = SandboxPrompts.PlayerLine(text, channel, hearers.Select(h => h.npcId)),
                 Schema = SandboxPrompts.NpcSchema(),
                 Ok = json => Answer(id, NpcVerdict.Parse(json), channel),
@@ -174,6 +203,9 @@ namespace MotelSandbox
         {
             thinking.Remove(id);
             var outcome = SandboxRules.ApplyPlayerTurn(State, id, v, channel);
+            var mind = State.Mind(id);
+            mind.TalkedWithPlayer(MotelCast.NameOf(id), outcome.Reply);
+            mind.Spoke(outcome.Reply);
             var npc = Npc(id);
             if (channel == Channel.Text)
             {
@@ -186,7 +218,8 @@ namespace MotelSandbox
                 Speak(npc, outcome.Reply, channel == Channel.Whisper);
             }
             foreach (var secret in outcome.Revealed) Toast($"Secret found: {MotelCast.Secret(secret)?.Title}", 5f, true);
-            if (outcome.GaveNumber) Toast($"{MotelCast.NameOf(id)} gave you their number (P)", 4f);
+            if (outcome.GaveNumber) Toast($"{MotelCast.NameOf(id)} gave you their number (Tab)", 4f);
+            OnPlayerTalkedTo(id);
         }
 
         /// <summary>An NPC says something out loud (or whispers). The player hears it by distance; NPCs remember it.</summary>
@@ -213,6 +246,7 @@ namespace MotelSandbox
             text = SandboxText.Clip(text, tuning.MaxLineChars);
             if (string.IsNullOrWhiteSpace(text)) return;
             AddText(id, true, text);
+            State.Mind(id).TalkedWithPlayer("Traveller (text)", text);
             var npc = Npc(id);
             if (npc) AddBubble(npc.transform, MotelCast.NameOf(id), "(checks phone)", Audibility.Clear, false, action: true);
             thinking[id] = Time.time;
@@ -220,7 +254,7 @@ namespace MotelSandbox
             {
                 Label = $"{MotelCast.NameOf(id)} texts back",
                 Priority = 1,
-                System = SandboxPrompts.NpcSystem(State, id, npc ? npc.Doing : "around the motel"),
+                System = SandboxPrompts.NpcSystem(State, id, npc ? npc.Doing : "around the motel", Topic(id)),
                 User = SandboxPrompts.PlayerLine(text, Channel.Text, null),
                 Schema = SandboxPrompts.NpcSchema(),
                 Ok = json => Answer(id, NpcVerdict.Parse(json), Channel.Text),
@@ -258,7 +292,7 @@ namespace MotelSandbox
             {
                 Label = $"{MotelCast.NameOf(a)} and {MotelCast.NameOf(b)} talk",
                 Priority = priority,
-                System = SandboxPrompts.AmbientSystem(State, a, b),
+                System = SandboxPrompts.AmbientSystem(State, a, b, Topic(a, 1f)),
                 User = SandboxPrompts.AmbientUser,
                 Schema = SandboxPrompts.AmbientSchema(),
                 Ok = json => StartCoroutine(PlayExchange(a, b, AmbientVerdict.Parse(json))),
@@ -274,8 +308,10 @@ namespace MotelSandbox
             na.HoldFor(nb.transform, 7f);
             nb.HoldFor(na.transform, 7f);
             Speak(na, v.LineA, v.Whisper);
+            State.Mind(a).Spoke(v.LineA);
             yield return new WaitForSeconds(3.2f);
             Speak(nb, v.LineB, v.Whisper);
+            State.Mind(b).Spoke(v.LineB);
         }
 
         // ------------------------------------------------------------------ intents
@@ -294,7 +330,14 @@ namespace MotelSandbox
                     var intent = SandboxRules.Decide(State, n.npcId);
                     if (n.npcId == MotelCast.Rook && intent.Kind == IntentKind.Help) intent = new Intent(IntentKind.Routine); // lazy
                     if (intent.Kind == IntentKind.Argue && Time.time < argueReadyAt.GetValueOrDefault(n.npcId)) intent = new Intent(IntentKind.Routine);
-                    n.SetIntent(intent, Describe(intent, n.npcId));
+                    // Angry at the player: they don't follow you around. They snap at you when you come close.
+                    grudge.Remove(n.npcId);
+                    if (intent.Target == MotelCast.Player && (intent.Kind == IntentKind.Argue || intent.Kind == IntentKind.Shove))
+                    {
+                        grudge[n.npcId] = intent.Kind;
+                        intent = new Intent(IntentKind.Routine);
+                    }
+                    n.SetIntent(intent, grudge.ContainsKey(n.npcId) ? "annoyed with you" : Describe(intent, n.npcId));
                 }
             }
 
@@ -305,6 +348,17 @@ namespace MotelSandbox
                 var target = n.Intent.Target != null ? Body(n.Intent.Target) : null;
                 n.Tick(crate ? crate.PushSpot(n.Intent.Kind == IntentKind.Help ? slot++ : 0) : n.transform.position,
                        crate ? crate.SabotageSpot : n.transform.position, target);
+                if (grudge.TryGetValue(n.npcId, out var g) && !n.Busy && n.Near(player.transform.position, 2.2f))
+                {
+                    if (g == IntentKind.Shove && n.ReadyForAction(6f)) Shove(n, MotelCast.Player, player.transform);
+                    else if (g == IntentKind.Argue && Time.time >= argueReadyAt.GetValueOrDefault(n.npcId) && !inFlight && jobs.Count == 0)
+                    {
+                        argueReadyAt[n.npcId] = Time.time + 25f;
+                        ConfrontPlayer(n);
+                        var gm = State.Mind(n.npcId);
+                        gm.AngerAt[MotelCast.Player] = SandboxRules.Clamp100(gm.Anger(MotelCast.Player) - 8);
+                    }
+                }
                 if (!target || n.Busy) continue;
                 bool close = n.Near(target.position, 1.6f);
                 if (n.Intent.Kind == IntentKind.Shove && close && n.ReadyForAction(3f)) Shove(n, n.Intent.Target, target);
@@ -319,16 +373,29 @@ namespace MotelSandbox
             }
         }
 
+        private static readonly Dictionary<string, string[]> ConfrontLines = new()
+        {
+            [MotelCast.Rook] = new[] { "You keep asking about room 4, friend. Stop.", "Careful. Curious people have bad nights here.", "Find another motel if you don't like this one." },
+            [MotelCast.Juno] = new[] { "Stay out of my business.", "Keep that up and you're sleeping in your car.", "I'm not your entertainment tonight." },
+            [MotelCast.Mae] = new[] { "Either help or get off my site.", "You're in my way. Again.", "I don't have time for this." },
+            [MotelCast.Bram] = new[] { "I don't like what you've been saying.", "Say it to my face, then.", "I work hard here. Back off." },
+        };
+
         private void ConfrontPlayer(MotelNpc n)
         {
             n.HoldFor(player.transform, 6f);
-            Speak(n, n.npcId switch
-            {
-                MotelCast.Rook => "You keep asking about room 4, friend. Stop.",
-                MotelCast.Juno => "Stay out of my office and out of my business.",
-                MotelCast.Mae => "Either help or get off my site.",
-                _ => "I don't like what you've been saying.",
-            }, false);
+            var lines = ConfrontLines.TryGetValue(n.npcId, out var l) ? l : ConfrontLines[MotelCast.Bram];
+            var line = lines[Random.Range(0, lines.Length)];
+            Speak(n, line, false);
+            State.Mind(n.npcId).Spoke(line);
+        }
+
+        /// <summary>Something on the NPC's mind to mention, so replies don't circle the same topic.</summary>
+        private string Topic(string id, float chance = .5f)
+        {
+            var c = MotelCast.Get(id);
+            if (c == null || c.Smalltalk.Length == 0 || Random.value > chance) return null;
+            return c.Smalltalk[Random.Range(0, c.Smalltalk.Length)];
         }
 
         private void Shove(MotelNpc n, string victim, Transform target)
@@ -350,7 +417,7 @@ namespace MotelSandbox
             IntentKind.Shove => $"storming at {MotelCast.NameOf(i.Target)}",
             _ => id switch
             {
-                MotelCast.Juno => "at the front desk",
+                MotelCast.Juno => checkIn == CheckIn.Waiting || checkIn == CheckIn.KeysKnown ? "looking for Otto's key ring" : "at the front desk",
                 MotelCast.Rook => "hanging around by the vending machine and room 4",
                 MotelCast.Mae => "getting the pit ready to pour",
                 _ => "waiting by the crate",

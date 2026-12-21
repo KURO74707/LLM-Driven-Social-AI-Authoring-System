@@ -16,6 +16,8 @@ namespace TeamBuilding.Social.Sandbox
     public sealed class CastMember
     {
         public string Id, Name, ColorHex, Role, Personality, Goal, PublicStory, Persuade, Buttons;
+        /// <summary>Small things on their mind. One is offered per reply so lines don't repeat.</summary>
+        public string[] Smalltalk = new string[0];
         public float StartTrust, StartWill;
         public NumberRule Number;
         public float NumberTrust = 60f;
@@ -52,13 +54,13 @@ namespace TeamBuilding.Social.Sandbox
             "A small run-down roadside motel at dusk. Otto, the owner, has not been seen since last night. " +
             "Mae is pouring concrete into a pipe repair pit in the courtyard before dark. " +
             "Bram is trying to push a heavy wooden crate from outside room 4 to the pit; it needs at least two people. " +
-            "The player is a traveller who checked in tonight.";
+            "The player is a traveller who just arrived and wants a room for the night.";
 
         public static readonly IReadOnlyList<CastMember> All = new[]
         {
             new CastMember
             {
-                Id = Bram, Name = "Bram", ColorHex = "#4F7CA8", Role = "the motel handyman",
+                Id = Bram, Name = "Bram", Smalltalk = new[] { "his bad shoulder from hauling the crate", "the broken ice machine he keeps fixing", "his kid's school play he's missing tonight", "the tools in the shed he paid for himself", "the weather turning cold after dark", "Otto calling him lazy last week" }, ColorHex = "#4F7CA8", Role = "the motel handyman",
                 Personality = "earnest, stubborn, proud of hard work, bad at lying, hates being called a thief",
                 Goal = "get the crate into the pipe pit before Mae pours, because Rook promised him $200 for it",
                 PublicStory = "Rook told him the crate is old machine parts Otto wanted buried. Otto owes Bram three weeks of pay. Bram noticed the office camera light was off last night.",
@@ -68,7 +70,7 @@ namespace TeamBuilding.Social.Sandbox
             },
             new CastMember
             {
-                Id = Juno, Name = "Juno", ColorHex = "#B5524A", Role = "the front desk clerk",
+                Id = Juno, Name = "Juno", Smalltalk = new[] { "the radio in the office only gets one station", "guests who steal towels", "a trucker who tried to pay in lottery tickets", "her night class she keeps skipping", "the VACANCY sign buzzing all night", "how the coffee machine has been broken since summer" }, ColorHex = "#B5524A", Role = "the front desk clerk",
                 Personality = "sharp, petty, guarded, gossips about everyone but gives nothing away about herself",
                 Goal = "keep people out of the office and keep the books looking clean",
                 PublicStory = "Says Otto drove to town last night. Thinks Bram snoops around the office. Finds Rook smug.",
@@ -78,7 +80,7 @@ namespace TeamBuilding.Social.Sandbox
             },
             new CastMember
             {
-                Id = Rook, Name = "Rook", ColorHex = "#7A5A9E", Role = "a long-stay guest in room 4",
+                Id = Rook, Name = "Rook", Smalltalk = new[] { "the vending machine that eats coins", "a horse race on the radio he bet on", "his 'business ideas'", "how quiet the highway is tonight", "getting a cheap room for the traveller if they're nice", "Juno's bad coffee" }, ColorHex = "#7A5A9E", Role = "a long-stay guest in room 4",
                 Personality = "charming, lazy, smooth talker, deflects with jokes, turns nasty when cornered",
                 Goal = "get the crate buried tonight before anyone opens it, without lifting it himself",
                 PublicStory = "Calls Otto an old friend. Is months behind on rent. Says room 4's door was kicked in by drunks.",
@@ -88,7 +90,7 @@ namespace TeamBuilding.Social.Sandbox
             },
             new CastMember
             {
-                Id = Mae, Name = "Mae", ColorHex = "#C9A23A", Role = "the concrete contractor",
+                Id = Mae, Name = "Mae", Smalltalk = new[] { "the concrete setting wrong if it gets cold", "her crew quitting on her", "her truck's bad transmission", "how Otto always paid late", "the burst pipe flooding the rooms", "her back after twenty years of pours" }, ColorHex = "#C9A23A", Role = "the concrete contractor",
                 Personality = "tired perfectionist, blunt, practical, wants the job done right and done tonight",
                 Goal = "finish the pour before dark and finally get paid",
                 PublicStory = "Otto has not paid her in two months. The pit is over a burst water pipe; no water in the rooms until it is sealed.",

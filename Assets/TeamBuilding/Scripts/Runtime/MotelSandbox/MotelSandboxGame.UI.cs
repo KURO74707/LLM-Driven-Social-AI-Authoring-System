@@ -13,7 +13,7 @@ namespace MotelSandbox
     public sealed partial class MotelSandboxGame
     {
         [Header("UI")]
-        public bool showPanel = true;
+        [Tooltip("Debug panel (F1).")] public bool showPanel;
         [Min(.5f)] public float uiScale = 1f;
 
         private sealed class Bubble
@@ -36,12 +36,12 @@ namespace MotelSandbox
         private readonly Dictionary<string, float> thinking = new();
         private readonly HashSet<string> unread = new();
         private bool typing, phoneOpen;
-        private int openedFrame;
+        private int openedFrame, phoneTab; // phoneTab 0 = Messages, 1 = Notes
         private string draft = "", phoneDraft = "", phoneContact;
         private string clueTitle, clueText;
         private bool clueNew;
         private float clueUntil;
-        private Vector2 phoneScroll;
+        private Vector2 phoneScroll, notesScroll;
 
         // ------------------------------------------------------------------ feeding the UI
 
@@ -65,7 +65,7 @@ namespace MotelSandbox
             if (!fromPlayer && !(phoneOpen && phoneContact == id))
             {
                 unread.Add(id);
-                Toast($"New text from {MotelCast.NameOf(id)} (P)", 3f);
+                Toast($"New text from {MotelCast.NameOf(id)} (Tab)", 3f);
             }
             phoneScroll.y = float.MaxValue;
         }
@@ -96,7 +96,6 @@ namespace MotelSandbox
         {
             typing = false;
             player.InputLocked = false;
-            GUI.FocusControl(null);
         }
 
         private void OpenPhone()
@@ -115,7 +114,6 @@ namespace MotelSandbox
             phoneOpen = false;
             player.InputLocked = false;
             MotelPlayer.SetCursor(true);
-            GUI.FocusControl(null);
         }
 
         // ------------------------------------------------------------------ drawing
@@ -142,17 +140,17 @@ namespace MotelSandbox
             tWhite = Tex(Color.white);
             tField = Tex(new Color(1, 1, 1, .08f));
             var cream = new Color(.95f, .92f, .85f);
-            sText = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, richText = true, normal = { textColor = cream } };
-            sSmall = new GUIStyle(sText) { fontSize = 12 };
-            sTiny = new GUIStyle(sText) { fontSize = 11, normal = { textColor = new Color(1, 1, 1, .55f) } };
+            sText = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true, richText = true, normal = { textColor = cream } };
+            sSmall = new GUIStyle(sText) { fontSize = 18 };
+            sTiny = new GUIStyle(sText) { fontSize = 15, normal = { textColor = new Color(1, 1, 1, .55f) } };
             sMuted = new GUIStyle(sSmall) { normal = { textColor = new Color(1, 1, 1, .5f) } };
-            sName = new GUIStyle(sText) { fontSize = 13, fontStyle = FontStyle.Bold, wordWrap = false };
-            sTitle = new GUIStyle(sText) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = false };
-            sBubble = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(10, 10, 6, 6), normal = { textColor = new Color(.12f, .11f, .12f), background = tBubble } };
-            sField = new GUIStyle(GUI.skin.textField) { fontSize = 15, padding = new RectOffset(10, 10, 8, 8), normal = { background = tField, textColor = cream }, focused = { background = tField, textColor = cream } };
-            sButton = new GUIStyle(GUI.skin.button) { fontSize = 13, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 8, 6, 6), normal = { background = tCard, textColor = cream }, hover = { background = tBarBg, textColor = Color.white } };
+            sName = new GUIStyle(sText) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = false };
+            sTitle = new GUIStyle(sText) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false };
+            sBubble = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(12, 12, 8, 8), normal = { textColor = new Color(.12f, .11f, .12f), background = tBubble } };
+            sField = new GUIStyle(GUI.skin.textField) { fontSize = 20, padding = new RectOffset(10, 10, 8, 8), normal = { background = tField, textColor = cream }, focused = { background = tField, textColor = cream } };
+            sButton = new GUIStyle(GUI.skin.button) { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 8, 6, 6), normal = { background = tCard, textColor = cream }, hover = { background = tBarBg, textColor = Color.white } };
             sButtonOn = new GUIStyle(sButton) { normal = { background = tBarBg, textColor = Color.white } };
-            sToast = new GUIStyle(sText) { fontSize = 15, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 8, 8), normal = { background = tPanel, textColor = cream } };
+            sToast = new GUIStyle(sText) { fontSize = 20, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(14, 14, 8, 8), normal = { background = tPanel, textColor = cream } };
         }
 
         private void OnGUI()
@@ -163,7 +161,9 @@ namespace MotelSandbox
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float w = Screen.width / scale, h = Screen.height / scale;
 
+            if (!typing && !phoneOpen && Event.current.type == EventType.Layout && GUI.GetNameOfFocusedControl() != "") GUI.FocusControl(null);
             DrawBubbles(scale);
+            DrawObjective();
             DrawLog(h);
             DrawPrompt(w, h);
             if (showPanel && !phoneOpen) DrawPanel(w);
@@ -171,6 +171,17 @@ namespace MotelSandbox
             DrawClue(w, h);
             if (phoneOpen) DrawPhone(w, h);
             if (typing) DrawChat(h);
+        }
+
+        private void DrawObjective()
+        {
+            if (string.IsNullOrEmpty(Objective) || phoneOpen) return;
+            var c = new GUIContent(Objective);
+            float tw = Mathf.Min(560, sText.CalcSize(c).x + 4);
+            float th = sText.CalcHeight(c, tw);
+            GUI.DrawTexture(new Rect(18, 18, tw + 32, th + 46), tPanel);
+            GUI.Label(new Rect(34, 26, 300, 20), "GOAL", sTiny);
+            GUI.Label(new Rect(34, 48, tw, th), Objective, sText);
         }
 
         private Color NpcColor(string id)
@@ -205,7 +216,7 @@ namespace MotelSandbox
                 var sp = cam.WorldToScreenPoint(head);
                 if (sp.z <= 0) continue;
                 float dist = Vector3.Distance(cam.transform.position, head);
-                float width = s.text.Length <= 4 ? 54 : Mathf.Min(260, 40 + s.text.Length * 7.5f);
+                float width = s.text.Length <= 4 ? 70 : Mathf.Min(360, 50 + s.text.Length * 10f);
                 var style = sBubble;
                 style.normal.background = s.whisper ? tBubbleWhisper : tBubble;
                 style.fontStyle = s.action || s.whisper ? FontStyle.Italic : FontStyle.Normal;
@@ -222,7 +233,7 @@ namespace MotelSandbox
         {
             var recent = log.Where(l => Time.time - l.Time < 25f).TakeLast(6).ToList();
             if (recent.Count == 0 && !typing) return;
-            float lw = 460, y = h - 24 - (typing ? 52 : 0);
+            float lw = 640, y = h - 24 - (typing ? 92 : 0);
             var heights = recent.Select(l => sSmall.CalcHeight(new GUIContent(LogText(l)), lw - 24)).ToList();
             float total = heights.Sum() + 16;
             if (recent.Count > 0) GUI.DrawTexture(new Rect(18, y - total, lw, total), tPanel);
@@ -231,7 +242,7 @@ namespace MotelSandbox
             {
                 var old = GUI.color;
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01((25f - (Time.time - recent[i].Time)) / 4f));
-                GUI.Label(new Rect(30, cy, lw - 24, heights[i]), LogText(recent[i]), sSmall);
+                GUI.Label(new Rect(30, cy, lw - 24, heights[i] + 2), LogText(recent[i]), sSmall);
                 GUI.color = old;
                 cy += heights[i];
             }
@@ -251,26 +262,11 @@ namespace MotelSandbox
             var whisperTo = Addressee(tuning.WhisperRadius);
             string label = to ? $"To {MotelCast.NameOf(to.npcId)}, everyone within {tuning.TalkRadius:0} m hears" : "Out loud, nobody is facing you";
             if (whisperTo) label += $"   ·   Shift+Enter whispers to {MotelCast.NameOf(whisperTo.npcId)}";
-            GUI.DrawTexture(new Rect(18, h - 70, 600, 56), tPanel);
-            GUI.Label(new Rect(28, h - 68, 580, 18), label, sTiny);
+            GUI.DrawTexture(new Rect(18, h - 104, 760, 90), tPanel);
+            GUI.Label(new Rect(30, h - 100, 740, 22), label + "   ·   Enter send   ·   Esc close", sTiny);
             GUI.SetNextControlName("say");
-            draft = GUI.TextField(new Rect(26, h - 50, 584, 32), draft, tuning.MaxLineChars, sField);
+            draft = GUI.TextField(new Rect(28, h - 72, 740, 46), draft, tuning.MaxLineChars, sField);
             GUI.FocusControl("say");
-
-            var e = Event.current;
-            if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount != openedFrame)
-            {
-                bool whisper = e.shift;
-                string text = draft;
-                e.Use();
-                CloseChat();
-                if (!string.IsNullOrWhiteSpace(text)) PlayerSays(text, whisper);
-            }
-            else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
-            {
-                e.Use();
-                CloseChat();
-            }
         }
 
         private void DrawPrompt(float w, float h)
@@ -283,7 +279,7 @@ namespace MotelSandbox
                 prompt = (prompt != null ? prompt + "      " : "") + "Hold E  Push the crate";
             if (prompt == null) return;
             var size = sToast.CalcSize(new GUIContent(prompt));
-            GUI.Label(new Rect(w / 2 - size.x / 2, h - 120, size.x, size.y), prompt, sToast);
+            GUI.Label(new Rect(w / 2 - size.x / 2, h - 160, size.x, size.y), prompt, sToast);
         }
 
         private void DrawToasts(float w)
@@ -305,29 +301,43 @@ namespace MotelSandbox
         private void DrawClue(float w, float h)
         {
             if (clueTitle == null || Time.time > clueUntil) return;
-            float cw = 420;
-            float th = sText.CalcHeight(new GUIContent(clueText), cw - 32);
-            var r = new Rect(w / 2 - cw / 2, h * .3f, cw, th + 58);
+            float cw = 560;
+            float th = sText.CalcHeight(new GUIContent(clueText), cw - 40);
+            var r = new Rect(w / 2 - cw / 2, h * .28f, cw, th + 100);
             GUI.DrawTexture(r, tPanel);
-            GUI.Label(new Rect(r.x + 16, r.y + 12, cw - 32, 22), clueTitle + (clueNew ? "  <color=#E8B860>new clue</color>" : ""), sTitle);
-            GUI.Label(new Rect(r.x + 16, r.y + 40, cw - 32, th), clueText, sText);
+            GUI.Label(new Rect(r.x + 20, r.y + 14, cw - 40, 30), clueTitle + (clueNew ? "  <color=#E8B860>new clue</color>" : ""), sTitle);
+            GUI.Label(new Rect(r.x + 20, r.y + 52, cw - 40, th), clueText, sText);
+            GUI.Label(new Rect(r.x + 20, r.y + 60 + th, cw - 40, 22), "Saved to Notes (Tab)", sTiny);
         }
 
         // ------------------------------------------------------------------ phone
 
         private void DrawPhone(float w, float h)
         {
-            float pw = 340, ph = 520;
+            float pw = 480, ph = Mathf.Min(760, h - 60);
             var r = new Rect(w - pw - 30, h - ph - 30, pw, ph);
             GUI.DrawTexture(r, tPanel);
-            GUI.Label(new Rect(r.x + 16, r.y + 12, 200, 22), "Phone", sTitle);
-            GUI.Label(new Rect(r.x + pw - 120, r.y + 14, 110, 18), "Esc to close", sTiny);
+            GUI.Label(new Rect(r.x + 20, r.y + 14, 200, 30), "Phone", sTitle);
+            GUI.Label(new Rect(r.x + pw - 160, r.y + 20, 150, 22), "Tab / Esc close", sTiny);
 
-            float cx = r.x + 12, cy = r.y + 44;
+            // Tabs: Messages | Notes.
+            float tw = (pw - 40 - 8) / 2f;
+            int unreadCount = unread.Count;
+            if (GUI.Button(new Rect(r.x + 20, r.y + 54, tw, 38), "  Messages" + (unreadCount > 0 ? $"  ({unreadCount})" : ""), phoneTab == 0 ? sButtonOn : sButton)) phoneTab = 0;
+            if (GUI.Button(new Rect(r.x + 28 + tw, r.y + 54, tw, 38), "  Notes", phoneTab == 1 ? sButtonOn : sButton)) phoneTab = 1;
+
+            var body = new Rect(r.x + 20, r.y + 104, pw - 40, ph - 124);
+            if (phoneTab == 0) DrawMessages(body);
+            else DrawNotes(body);
+        }
+
+        private void DrawMessages(Rect body)
+        {
+            float cx = body.x, cy = body.y;
             foreach (var c in MotelCast.All)
             {
                 bool has = State.HasNumber(c.Id);
-                var cr = new Rect(cx, cy, (pw - 24 - 18) / 4f, 30);
+                var cr = new Rect(cx, cy, (body.width - 18) / 4f, 38);
                 string label = has ? c.Name + (unread.Contains(c.Id) ? " •" : "") : "???";
                 GUI.enabled = has;
                 if (GUI.Button(cr, label, phoneContact == c.Id ? sButtonOn : sButton)) { phoneContact = c.Id; unread.Remove(c.Id); }
@@ -335,65 +345,89 @@ namespace MotelSandbox
                 cx += cr.width + 6;
             }
 
-            var area = new Rect(r.x + 12, r.y + 84, pw - 24, ph - 84 - 64);
+            var area = new Rect(body.x, body.y + 48, body.width, body.height - 48 - 62);
             GUI.DrawTexture(area, tCard);
             if (phoneContact == null)
-                GUI.Label(new Rect(area.x + 12, area.y + 12, area.width - 24, 60), "No numbers yet. People give theirs when they trust you, or you find them.", sMuted);
-            else
             {
-                var msgs = texts.TryGetValue(phoneContact, out var l) ? l : new List<TextMsg>();
-                float inner = area.width - 30;
-                float total = msgs.Sum(m => sSmall.CalcHeight(new GUIContent(m.Text), inner * .78f) + 18) + 8;
-                phoneScroll = GUI.BeginScrollView(area, phoneScroll, new Rect(0, 0, inner, Mathf.Max(total, area.height - 4)));
-                float y = 8;
-                foreach (var m in msgs)
-                {
-                    float mw = inner * .78f;
-                    float mh = sSmall.CalcHeight(new GUIContent(m.Text), mw - 16) + 10;
-                    var mr = new Rect(m.FromPlayer ? inner - mw : 6, y, mw, mh);
-                    GUI.DrawTexture(mr, m.FromPlayer ? tBarBg : tCard);
-                    GUI.Label(new Rect(mr.x + 8, mr.y + 5, mw - 16, mh), m.Text, sSmall);
-                    y += mh + 8;
-                }
-                if (thinking.ContainsKey(phoneContact)) GUI.Label(new Rect(8, y, 80, 20), new string('.', 1 + (int)(Time.time * 3f) % 3), sSmall);
-                GUI.EndScrollView();
-
-                GUI.SetNextControlName("phone");
-                phoneDraft = GUI.TextField(new Rect(r.x + 12, r.y + ph - 52, pw - 24, 38), phoneDraft, tuning.MaxLineChars, sField);
-                GUI.FocusControl("phone");
+                GUI.Label(new Rect(area.x + 14, area.y + 14, area.width - 28, 90), "No numbers yet. People give theirs when they trust you, or you find them.", sMuted);
+                return;
             }
-
-            var e = Event.current;
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); ClosePhone(); }
-            else if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && Time.frameCount != openedFrame)
+            var msgs = texts.TryGetValue(phoneContact, out var l) ? l : new List<TextMsg>();
+            float inner = area.width - 30;
+            float mw = inner * .8f;
+            float total = msgs.Sum(m => sSmall.CalcHeight(new GUIContent(m.Text), mw - 20) + 22) + 30;
+            phoneScroll = GUI.BeginScrollView(area, phoneScroll, new Rect(0, 0, inner, Mathf.Max(total, area.height - 4)));
+            float y = 10;
+            if (msgs.Count == 0) GUI.Label(new Rect(10, y, inner - 20, 60), $"Text {MotelCast.NameOf(phoneContact)}. Nobody nearby will hear it.", sMuted);
+            foreach (var m in msgs)
             {
-                e.Use();
-                if (phoneContact != null && !string.IsNullOrWhiteSpace(phoneDraft)) SendText(phoneContact, phoneDraft);
-                phoneDraft = "";
+                float mh = sSmall.CalcHeight(new GUIContent(m.Text), mw - 20) + 12;
+                var mr = new Rect(m.FromPlayer ? inner - mw : 6, y, mw, mh);
+                GUI.DrawTexture(mr, m.FromPlayer ? tBarBg : tCard);
+                GUI.Label(new Rect(mr.x + 10, mr.y + 6, mw - 20, mh), m.Text, sSmall);
+                y += mh + 10;
             }
+            if (thinking.ContainsKey(phoneContact)) GUI.Label(new Rect(8, y, 80, 24), new string('.', 1 + (int)(Time.time * 3f) % 3), sSmall);
+            GUI.EndScrollView();
+
+            GUI.SetNextControlName("phone");
+            phoneDraft = GUI.TextField(new Rect(body.x, body.yMax - 50, body.width, 48), phoneDraft, tuning.MaxLineChars, sField);
+            GUI.FocusControl("phone");
+        }
+
+        private void DrawNotes(Rect body)
+        {
+            var entries = new List<(string title, string text, bool gold)>();
+            if (!string.IsNullOrEmpty(Objective)) entries.Add(("Goal", Objective, true));
+            foreach (var id in State.FoundSecrets)
+            {
+                var sd = MotelCast.Secret(id);
+                if (sd != null) entries.Add((sd.Title, $"Learned from {MotelCast.NameOf(sd.Owner)}.", true));
+            }
+            foreach (var c in MotelCast.Clues.Where(c => State.FoundClues.Contains(c.Id)))
+                entries.Add((c.Title, c.Text, false));
+
+            float inner = body.width - 30;
+            float total = entries.Sum(e => sSmall.CalcHeight(new GUIContent(e.text), inner - 24) + 52) + 10;
+            notesScroll = GUI.BeginScrollView(body, notesScroll, new Rect(0, 0, inner, Mathf.Max(total, body.height - 4)));
+            float y = 4;
+            foreach (var e in entries)
+            {
+                float th = sSmall.CalcHeight(new GUIContent(e.text), inner - 24);
+                GUI.DrawTexture(new Rect(0, y, inner, th + 44), tCard);
+                var old = GUI.color;
+                if (e.gold) GUI.color = new Color(1f, .85f, .55f);
+                GUI.Label(new Rect(12, y + 6, inner - 24, 26), e.title, sName);
+                GUI.color = old;
+                GUI.Label(new Rect(12, y + 34, inner - 24, th + 4), e.text, sSmall);
+                y += th + 52;
+            }
+            if (State.FoundClues.Count == 0 && State.FoundSecrets.Count == 0)
+                GUI.Label(new Rect(12, y + 4, inner - 24, 60), "Nothing yet. Press E to look at things; what people admit lands here too.", sMuted);
+            GUI.EndScrollView();
         }
 
         // ------------------------------------------------------------------ debug panel
 
         private void DrawPanel(float w)
         {
-            float pw = 300, x = w - pw - 18, y = 18;
+            float pw = 380, x = w - pw - 18, y = 18;
             var cards = MotelCast.All.ToList();
-            float ph = 112 + cards.Count * 118 + 30 + 18 * 5;
+            float ph = 150 + cards.Count * 150 + 40 + 24 * 5;
             GUI.DrawTexture(new Rect(x, y, pw, ph), tPanel);
             float cx = x + 14, cy = y + 12, iw = pw - 28;
 
             // Evening + model status.
-            GUI.Label(new Rect(cx, cy, iw, 20), "Evening", sTitle);
+            GUI.Label(new Rect(cx, cy, iw, 28), "Debug  (F1)", sTitle);
             var llmColor = !useLLM ? new Color(.6f, .6f, .6f) : LlmOnline ? new Color(.45f, .8f, .5f) : new Color(.9f, .45f, .35f);
             Dot(new Rect(cx + iw - 82, cy + 6, 8, 8), llmColor);
-            GUI.Label(new Rect(cx + iw - 70, cy + 1, 70, 18), useLLM ? (LlmOnline ? "LLM on" : "LLM off") : "offline", sTiny);
-            cy += 24;
+            GUI.Label(new Rect(cx + iw - 70, cy + 1, 80, 22), useLLM ? (LlmOnline ? "LLM on" : "LLM off") : "offline", sTiny);
+            cy += 32;
             Bar(new Rect(cx, cy, iw, 6), evening ? evening.progress : 0, new Color(.95f, .62f, .32f));
             cy += 14;
             string crateText = State.CrateOpen ? "Crate open" : State.CrateInPit ? "Crate in the pit" : $"Crate  {Pushers} pushing" + (Saboteurs > 0 ? $", {Saboteurs} kicking" : "");
-            GUI.Label(new Rect(cx, cy, iw, 18), crateText + (State.Poured ? "   ·   poured" : ""), sSmall);
-            cy += 20;
+            GUI.Label(new Rect(cx, cy, iw, 24), crateText + (State.Poured ? "   ·   poured" : ""), sSmall);
+            cy += 28;
             Bar(new Rect(cx, cy, iw, 6), State.CrateProgress, new Color(.75f, .6f, .4f));
             cy += 18;
 
@@ -401,48 +435,48 @@ namespace MotelSandbox
             {
                 var m = State.Mind(c.Id);
                 var npc = Npc(c.Id);
-                GUI.DrawTexture(new Rect(cx - 4, cy, iw + 8, 110), tCard);
-                Dot(new Rect(cx + 4, cy + 10, 10, 10), NpcColor(c.Id));
-                GUI.Label(new Rect(cx + 20, cy + 4, 120, 20), c.Name, sName);
-                if (m.PlayerHasNumber) GUI.Label(new Rect(cx + iw - 60, cy + 5, 60, 18), "number", sTiny);
-                GUI.Label(new Rect(cx + 20, cy + 22, iw - 20, 18), npc ? npc.Doing : "", sTiny);
-                float by = cy + 44;
+                GUI.DrawTexture(new Rect(cx - 4, cy, iw + 8, 142), tCard);
+                Dot(new Rect(cx + 4, cy + 12, 12, 12), NpcColor(c.Id));
+                GUI.Label(new Rect(cx + 24, cy + 4, 160, 24), c.Name, sName);
+                if (m.PlayerHasNumber) GUI.Label(new Rect(cx + iw - 70, cy + 6, 70, 20), "number", sTiny);
+                GUI.Label(new Rect(cx + 24, cy + 28, iw - 24, 22), npc ? npc.Doing : "", sTiny);
+                float by = cy + 58;
                 Meter(cx, by, iw, "Trust", m.Trust, new Color(.45f, .65f, .95f), null);
-                Meter(cx, by + 14, iw, "Help", m.Will, new Color(.5f, .8f, .5f), null);
+                Meter(cx, by + 20, iw, "Help", m.Will, new Color(.5f, .8f, .5f), null);
                 var angry = m.MostAngryAt;
-                Meter(cx, by + 28, iw, "Anger", m.MaxAnger, new Color(.92f, .42f, .35f), m.MaxAnger >= 5 ? MotelCast.NameOf(angry) : null);
+                Meter(cx, by + 40, iw, "Anger", m.MaxAnger, new Color(.92f, .42f, .35f), m.MaxAnger >= 5 ? MotelCast.NameOf(angry) : null);
                 float sx = cx + 4;
                 foreach (var sdef in MotelCast.SecretsOf(c.Id))
                 {
                     bool found = State.FoundSecrets.Contains(sdef.Id);
                     string label = found ? sdef.Title : "? ? ?";
                     var size = sTiny.CalcSize(new GUIContent(label));
-                    var chip = new Rect(sx, cy + 88, size.x + 12, 17);
+                    var chip = new Rect(sx, cy + 116, size.x + 12, 22);
                     if (chip.xMax > cx + iw) break;
                     GUI.DrawTexture(chip, found ? tBarBg : tCard);
                     var old = GUI.color;
                     GUI.color = found ? new Color(1f, .85f, .55f) : new Color(1, 1, 1, .6f);
-                    GUI.Label(new Rect(chip.x + 6, chip.y + 1, size.x + 4, 16), label, sTiny);
+                    GUI.Label(new Rect(chip.x + 6, chip.y + 1, size.x + 4, 21), label, sTiny);
                     GUI.color = old;
                     sx = chip.xMax + 5;
                 }
-                cy += 118;
+                cy += 150;
             }
 
-            GUI.Label(new Rect(cx, cy, iw, 18), $"Clues {State.FoundClues.Count}/{MotelCast.Clues.Count}   ·   Secrets {State.FoundSecrets.Count}/{MotelCast.Secrets.Count}", sSmall);
-            cy += 22;
+            GUI.Label(new Rect(cx, cy, iw, 24), $"Clues {State.FoundClues.Count}/{MotelCast.Clues.Count}   ·   Secrets {State.FoundSecrets.Count}/{MotelCast.Secrets.Count}", sSmall);
+            cy += 28;
             foreach (var ev in State.Events.TakeLast(5).Reverse())
             {
-                GUI.Label(new Rect(cx, cy, iw, 18), ev.Text, sTiny);
-                cy += 18;
+                GUI.Label(new Rect(cx, cy, iw, 22), ev.Text, sTiny);
+                cy += 24;
             }
         }
 
         private void Meter(float x, float y, float w, string label, float value, Color c, string note)
         {
-            GUI.Label(new Rect(x + 4, y - 4, 50, 16), label, sTiny);
-            Bar(new Rect(x + 50, y + 2, w - 50 - (note != null ? 58 : 4), 5), value / 100f, c);
-            if (note != null) GUI.Label(new Rect(x + w - 54, y - 4, 56, 16), "at " + note, sTiny);
+            GUI.Label(new Rect(x + 4, y - 6, 64, 20), label, sTiny);
+            Bar(new Rect(x + 66, y + 2, w - 66 - (note != null ? 80 : 4), 7), value / 100f, c);
+            if (note != null) GUI.Label(new Rect(x + w - 76, y - 6, 80, 20), "at " + note, sTiny);
         }
 
         private void Bar(Rect r, float t, Color c)

@@ -49,6 +49,13 @@ namespace MotelSandbox
 
         public void Knock(Vector3 push) => knock += push;
 
+        /// <summary>End a hold early (a scripted beat is over).</summary>
+        public void Release()
+        {
+            talkUntil = 0;
+            faceTarget = null;
+        }
+
         public void SetIntent(Intent intent, string doing)
         {
             if (!intent.Equals(Intent)) actionUntil = 0;

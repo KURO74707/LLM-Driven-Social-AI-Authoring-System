@@ -39,6 +39,8 @@ namespace TeamBuilding.Social.Sandbox
         public bool PlayerHasNumber;
         public readonly List<string> Memory = new(); // recent things they heard or saw, newest last
         public float LastShoveTime = -999f;
+        public readonly List<string> Said = new();       // this NPC's own recent lines, newest last (to avoid repeats)
+        public readonly List<string> WithPlayer = new(); // recent exchange with the traveller, newest last
 
         public NpcMind(CastMember c)
         {
@@ -52,6 +54,22 @@ namespace TeamBuilding.Social.Sandbox
             if (c.Id == MotelCast.Juno) { AngerAt[MotelCast.Bram] = 25; AngerAt[MotelCast.Rook] = 20; }
             if (c.Id == MotelCast.Mae) AngerAt[MotelCast.Rook] = 10;
             if (c.Id == MotelCast.Bram) AngerAt[MotelCast.Juno] = 10;
+        }
+
+        /// <summary>Remember a line this NPC just said (keeps the last 6).</summary>
+        public void Spoke(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            Said.Add(line);
+            while (Said.Count > 6) Said.RemoveAt(0);
+        }
+
+        /// <summary>Remember one turn of talk with the traveller (keeps the last 8 lines).</summary>
+        public void TalkedWithPlayer(string who, string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            WithPlayer.Add($"{who}: {line}");
+            while (WithPlayer.Count > 8) WithPlayer.RemoveAt(0);
         }
 
         public float Anger(string at) => AngerAt.TryGetValue(at ?? "", out var a) ? a : 0f;
@@ -88,6 +106,8 @@ namespace TeamBuilding.Social.Sandbox
         public bool CrateInPit;
         public bool Poured;
         public float Now;
+        /// <summary>What is going on with the traveller right now, told to every NPC (e.g. the check-in).</summary>
+        public string Situation = "";
 
         public SandboxState(SandboxTuning tuning = null)
         {
