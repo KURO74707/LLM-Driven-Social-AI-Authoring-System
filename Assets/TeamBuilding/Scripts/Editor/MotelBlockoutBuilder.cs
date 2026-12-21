@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Builds the environment blockout for the motel sandbox (Dec 20): a small roadside motel courtyard at night,
+/// Builds the environment blockout for the motel sandbox (Dec 20): a small roadside motel courtyard at dusk (the sun sets over the evening; full night when the pour is done),
 /// about 24 x 22 m. Environment only: no NPCs, no crate, no gameplay. A grey capsule walker is added so the
 /// scale and the high three-quarter camera can be checked.
 ///
@@ -60,6 +60,8 @@ public static class MotelBlockoutBuilder
 
     private static readonly Dictionary<string, Material> Mats = new();
     private static Transform root;
+    private static Light sun, moon;
+    private static readonly List<Light> nightLights = new();
     private static int occluderLayer;
 
     [MenuItem("Team Building/Motel Sandbox/Build Motel Blockout")]
@@ -76,6 +78,7 @@ public static class MotelBlockoutBuilder
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         root = new GameObject("Motel blockout").transform;
 
+        nightLights.Clear();
         Lighting();
         Ground();
         Office();
@@ -87,29 +90,57 @@ public static class MotelBlockoutBuilder
         Lamps();
         Bounds();
         Labels();
+        Evening();
         Walker();
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.Refresh();
-        Debug.Log($"[MOTEL BLOCKOUT] Built {ScenePath}. Press Play: WASD move, Ctrl crouch, Q/E turn camera, wheel zoom.");
+        Debug.Log($"[MOTEL BLOCKOUT] Built {ScenePath}. Press Play: WASD move, Ctrl crouch, wheel zoom. Camera and evening settings are in the Inspector.");
     }
 
     // ---------------------------------------------------------------- layout
 
     private static void Lighting()
     {
-        var moon = new GameObject("Moonlight").AddComponent<Light>();
+        // Sun and moon are driven by MotelDuskCycle (added in Evening()), which also sets the sky and ambient light.
+        sun = new GameObject("Sun").AddComponent<Light>();
+        sun.transform.SetParent(root, false);
+        sun.type = LightType.Directional;
+        sun.shadows = LightShadows.Soft;
+
+        moon = new GameObject("Moon").AddComponent<Light>();
         moon.transform.SetParent(root, false);
         moon.type = LightType.Directional;
-        moon.color = new Color(.62f, .68f, .90f);
-        moon.intensity = .45f;
+        moon.color = new Color(.60f, .68f, .95f);
         moon.shadows = LightShadows.Soft;
         moon.transform.rotation = Quaternion.Euler(55, 35, 0);
 
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(.30f, .28f, .34f);
         RenderSettings.fog = false;
+    }
+
+    private static void Evening()
+    {
+        string skyPath = $"{MaterialFolder}/MB_DuskSky.mat";
+        var sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+        var skyShader = Shader.Find("Skybox/Procedural");
+        if (!sky) { sky = new Material(skyShader); AssetDatabase.CreateAsset(sky, skyPath); }
+        sky.shader = skyShader;
+        if (sky.HasProperty("_SunDisk")) sky.SetFloat("_SunDisk", 2f);   // high quality sun disk
+        if (sky.HasProperty("_SunSize")) sky.SetFloat("_SunSize", .06f);
+        EditorUtility.SetDirty(sky);
+        RenderSettings.skybox = sky;
+
+        var cycle = new GameObject("Evening (dusk to night)").AddComponent<MotelDuskCycle>();
+        cycle.transform.SetParent(root, false);
+        cycle.ApplyDefaults();
+        cycle.sun = sun;
+        cycle.moon = moon;
+        cycle.sky = sky;
+        cycle.nightLights = new List<Light>(nightLights);
+        cycle.CaptureNightLights();
+        cycle.progress = 0f;
+        cycle.Apply();
     }
 
     private static void Ground()
@@ -309,6 +340,7 @@ public static class MotelBlockoutBuilder
         light.range = range;
         light.intensity = intensity;
         light.shadows = LightShadows.None;
+        nightLights.Add(light);
     }
 
     private static void Bounds()
@@ -358,13 +390,13 @@ public static class MotelBlockoutBuilder
         cam.tag = "MainCamera";
         cam.nearClipPlane = .1f;
         cam.farClipPlane = 200;
-        cam.fieldOfView = 40;
-        cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(.09f, .08f, .13f);
+        cam.clearFlags = CameraClearFlags.Skybox;
         cam.gameObject.AddComponent<AudioListener>();
         cam.transform.SetPositionAndRotation(new Vector3(0, 14, -20), Quaternion.Euler(52, 0, 0));
 
-        player.AddComponent<MotelBlockoutWalker>().view = cam;
+        var walker = player.AddComponent<MotelBlockoutWalker>();
+        walker.view = cam;
+        cam.fieldOfView = walker.fieldOfView;
     }
 
     // ---------------------------------------------------------------- helpers
