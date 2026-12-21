@@ -20,7 +20,7 @@ using UnityEngine.Rendering;
 ///   Tool shed .............. north-east corner
 ///   Parking ................ east side, two cars (sedan near the pit, pickup near the rooms) = cover to overhear
 /// </summary>
-public static class MotelBlockoutBuilder
+public static partial class MotelBlockoutBuilder
 {
     private const string ScenePath = "Assets/TeamBuilding/Scenes/Motel_Blockout.unity";
     private const string MaterialFolder = "Assets/TeamBuilding/Art/MotelBlockout";
@@ -56,6 +56,14 @@ public static class MotelBlockoutBuilder
         ("Line",      new Color(.85f, .84f, .78f), false),
         ("Neon",      new Color(1.0f, .22f, .20f), true),
         ("Player",    new Color(.62f, .62f, .62f), false),
+        ("Crate",     new Color(.60f, .47f, .30f), false),
+        ("Concrete",  new Color(.62f, .61f, .58f), false),
+        ("Otto",      new Color(.82f, .80f, .76f), false),
+        ("Card",      new Color(.96f, .95f, .90f), true),
+        ("Bram",      new Color(0x4F / 255f, 0x7C / 255f, 0xA8 / 255f), false),
+        ("Juno",      new Color(0xB5 / 255f, 0x52 / 255f, 0x4A / 255f), false),
+        ("Rook",      new Color(0x7A / 255f, 0x5A / 255f, 0x9E / 255f), false),
+        ("Mae",       new Color(0xC9 / 255f, 0xA2 / 255f, 0x3A / 255f), false),
     };
 
     private static readonly Dictionary<string, Material> Mats = new();
@@ -72,6 +80,18 @@ public static class MotelBlockoutBuilder
         if (!Application.isBatchMode && File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Motel blockout",
                 $"{ScenePath} already exists. Rebuild it from scratch?", "Rebuild", "Cancel")) return;
 
+        var scene = BuildEnvironment();
+        Walker();
+
+        Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.Refresh();
+        Debug.Log($"[MOTEL BLOCKOUT] Built {ScenePath}. Press Play: WASD move, Ctrl crouch, wheel zoom. Camera and evening settings are in the Inspector.");
+    }
+
+    /// <summary>Opens a new empty scene and builds the motel environment, lights and evening cycle into it (no player).</summary>
+    private static UnityEngine.SceneManagement.Scene BuildEnvironment()
+    {
         occluderLayer = LayerMask.NameToLayer("Occluder");
         BuildMaterials();
 
@@ -91,12 +111,8 @@ public static class MotelBlockoutBuilder
         Bounds();
         Labels();
         Evening();
-        Walker();
 
-        Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
-        EditorSceneManager.SaveScene(scene, ScenePath);
-        AssetDatabase.Refresh();
-        Debug.Log($"[MOTEL BLOCKOUT] Built {ScenePath}. Press Play: WASD move, Ctrl crouch, wheel zoom. Camera and evening settings are in the Inspector.");
+        return scene;
     }
 
     // ---------------------------------------------------------------- layout
@@ -172,10 +188,10 @@ public static class MotelBlockoutBuilder
         Box("Floor", o, new Vector3((x0 + x1) / 2, .02f, (z0 + z1) / 2), new Vector3(x1 - x0, .04f, z1 - z0), "Sidewalk", collider: false);
         Wall("South wall", o, new Vector3((x0 + x1) / 2, h / 2, z0 + t / 2), new Vector3(x1 - x0, h, t));
         Wall("West wall", o, new Vector3(x0 + t / 2, h / 2, (z0 + z1) / 2), new Vector3(t, h, z1 - z0));
-        // East wall with a 1.1 m door gap at z -7.6..-6.5.
+        // East wall with a 1.5 m door gap at z -7.6..-6.1 (wide enough for NavMesh agents).
         Wall("East wall (south)", o, new Vector3(x1 - t / 2, h / 2, (z0 + -7.6f) / 2), new Vector3(t, h, -7.6f - z0));
-        Wall("East wall (north)", o, new Vector3(x1 - t / 2, h / 2, (-6.5f + z1) / 2), new Vector3(t, h, z1 - -6.5f));
-        Wall("Above door", o, new Vector3(x1 - t / 2, 2.6f, -7.05f), new Vector3(t, 1.2f, 1.1f));
+        Wall("East wall (north)", o, new Vector3(x1 - t / 2, h / 2, (-6.1f + z1) / 2), new Vector3(t, h, z1 - -6.1f));
+        Wall("Above door", o, new Vector3(x1 - t / 2, 2.6f, -6.85f), new Vector3(t, 1.2f, 1.5f));
         // North wall: sill + lit window + header.
         Wall("North wall sill", o, new Vector3((x0 + x1) / 2, .45f, z1 - t / 2), new Vector3(x1 - x0, .9f, t));
         Box("Office window (lit)", o, new Vector3((x0 + x1) / 2, 1.55f, z1 - t / 2), new Vector3(x1 - x0 - .6f, 1.3f, .08f), "Window");

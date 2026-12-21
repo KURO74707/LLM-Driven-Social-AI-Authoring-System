@@ -1,0 +1,278 @@
+using System.Collections.Generic;
+using System.IO;
+using MotelSandbox;
+using TeamBuilding.Social.Sandbox;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// Prototype v1 of the motel sandbox (Dec 21): the blockout environment plus the playable layer.
+/// Over-the-shoulder player, the four NPC capsules on a baked NavMesh, the crate with Otto inside, the clues,
+/// the pit fill for the pour, an LLMClient for LM Studio and the <see cref="MotelSandboxGame"/> that runs it all.
+/// </summary>
+public static partial class MotelBlockoutBuilder
+{
+    private const string SandboxScenePath = "Assets/TeamBuilding/Scenes/Motel_Sandbox.unity";
+    private const string SandboxNavMeshPath = "Assets/TeamBuilding/Scenes/Motel_Sandbox_NavMesh.asset";
+    private const string DefaultModel = "zai-org/glm-4.6v-flash";
+
+    // The crate starts outside room 4 and is pushed in a straight line to the pit.
+    private static readonly Vector3 CrateStart = new(6.6f, 0f, 5.4f);
+
+    [MenuItem("Team Building/Motel Sandbox/Build Motel Sandbox (v1 playable)")]
+    public static void BuildSandbox()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (!Application.isBatchMode && File.Exists(SandboxScenePath) && !EditorUtility.DisplayDialog("Motel sandbox",
+                $"{SandboxScenePath} already exists. Rebuild it from scratch?", "Rebuild", "Cancel")) return;
+
+        var scene = BuildEnvironment();
+        var pitCentre = new Vector3(PitCentre.x, 0, PitCentre.y);
+
+        // The north-east cone sits on the crate's path to the pit.
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (t && t.name == "Cone" && Vector3.Distance(new Vector3(t.position.x, 0, t.position.z), pitCentre + new Vector3(1.4f, 0, 1.4f)) < .2f)
+                Object.DestroyImmediate(t.gameObject);
+
+        BakeSandboxNavMesh();
+
+        var play = Group("Sandbox (v1)");
+        play.SetParent(null);
+        var crate = Crate(play, pitCentre);
+        var pitFill = PitFill(play, pitCentre, out var fillFrom, out var fillTo);
+        Clues(play, crate.transform, pitCentre);
+        var npcs = Npcs(play, pitCentre);
+        var player = SandboxPlayer();
+
+        var llmGo = new GameObject("LLM (LM Studio)");
+        var llm = llmGo.AddComponent<LLMClient>();
+        var so = new SerializedObject(llm);
+        var model = so.FindProperty("model");
+        if (model != null && string.IsNullOrEmpty(model.stringValue)) model.stringValue = DefaultModel;
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        var game = new GameObject("Motel sandbox game").AddComponent<MotelSandboxGame>();
+        game.llm = llm;
+        game.player = player;
+        game.crate = crate;
+        game.evening = Object.FindFirstObjectByType<MotelDuskCycle>();
+        game.npcs = npcs;
+        game.pitFill = pitFill;
+        game.pitFillFrom = fillFrom;
+        game.pitFillTo = fillTo;
+        if (game.evening) game.evening.runClock = true;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(SandboxScenePath));
+        EditorSceneManager.SaveScene(scene, SandboxScenePath);
+        AssetDatabase.Refresh();
+        Debug.Log($"[MOTEL SANDBOX] Built {SandboxScenePath}. Start LM Studio ({DefaultModel}), then Play. " +
+                  "Mouse look, WASD, Enter talk, Shift+Enter whisper, P phone, E inspect / hold E push, Tab panel, F9 reset.");
+    }
+
+    // ---------------------------------------------------------------- NavMesh
+
+    private static void BakeSandboxNavMesh()
+    {
+        var surface = new GameObject("NavMesh (motel)").AddComponent<NavMeshSurface>();
+        surface.collectObjects = CollectObjects.All;
+        surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+        surface.BuildNavMesh();
+        if (surface.navMeshData == null) { Debug.LogError("[MOTEL SANDBOX] NavMesh bake failed: NPCs won't walk."); return; }
+        if (AssetDatabase.LoadAssetAtPath<NavMeshData>(SandboxNavMeshPath)) AssetDatabase.DeleteAsset(SandboxNavMeshPath);
+        AssetDatabase.CreateAsset(surface.navMeshData, SandboxNavMeshPath);
+    }
+
+    // ---------------------------------------------------------------- crate, pit fill, clues
+
+    private static MotelCrate Crate(Transform parent, Vector3 pitCentre)
+    {
+        var go = new GameObject("Crate (Otto inside)");
+        go.transform.SetParent(parent, false);
+        go.transform.position = CrateStart;
+        go.transform.rotation = Quaternion.LookRotation(pitCentre - CrateStart);
+        Box("Crate box", go.transform, CrateStart + Vector3.up * .45f, new Vector3(1.2f, .9f, 1.3f), "Crate", go.transform.rotation, true, true);
+        var lid = Box("Lid", go.transform, CrateStart + Vector3.up * .93f, new Vector3(1.26f, .07f, 1.36f), "Wood", go.transform.rotation, false, false);
+        for (int i = -1; i <= 1; i += 2)
+            Box("Slat", go.transform, CrateStart + Vector3.up * .45f + go.transform.right * (i * .61f), new Vector3(.04f, .92f, 1.32f), "Wood", go.transform.rotation, false, false);
+
+        var otto = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        otto.name = "Otto";
+        Object.DestroyImmediate(otto.GetComponent<Collider>());
+        otto.transform.SetParent(go.transform, false);
+        otto.transform.localPosition = Vector3.up * .55f;
+        otto.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        otto.transform.localScale = new Vector3(.55f, .55f, .55f);
+        otto.GetComponent<Renderer>().sharedMaterial = Mats["Otto"];
+        otto.SetActive(false);
+
+        var obstacle = go.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = Vector3.up * .45f;
+        obstacle.size = new Vector3(1.2f, .9f, 1.3f);
+        obstacle.carving = true;
+        obstacle.carveOnlyStationary = true;
+
+        var crate = go.AddComponent<MotelCrate>();
+        crate.start = CrateStart;
+        crate.pit = pitCentre;
+        crate.dropDepth = PitDepth;
+        crate.lid = lid.transform;
+        crate.body = otto;
+        return crate;
+    }
+
+    private static Transform PitFill(Transform parent, Vector3 pitCentre, out Vector3 from, out Vector3 to)
+    {
+        var fill = Box("Wet concrete (pour)", parent, pitCentre, new Vector3(PitHalf * 2 - .02f, 1f, PitHalf * 2 - .02f), "Concrete", collider: false);
+        from = pitCentre + Vector3.up * (-PitDepth - .52f);
+        to = pitCentre + Vector3.up * -.53f;
+        fill.transform.localPosition = from;
+        fill.SetActive(false);
+        return fill.transform;
+    }
+
+    private static void Clues(Transform parent, Transform crate, Vector3 pitCentre)
+    {
+        var c = Group("Clues", parent);
+        Box("Camera recorder", c, new Vector3(-11f, 1.1f, -7.9f), new Vector3(.45f, .18f, .35f), "Metal", collider: false)
+            .AddComponent<MotelInspectable>().Set("office_camera", "Camera recorder");
+        Box("Receipt book", c, new Vector3(-7.9f, 1.13f, -6.3f), new Vector3(.3f, .05f, .22f), "Trim", collider: false)
+            .AddComponent<MotelInspectable>().Set("receipt_book", "Receipt book");
+        Marker("Sedan (driver door)", c, new Vector3(4.9f, 1f, -3.6f)).AddComponent<MotelInspectable>().Set("sedan", "Dusty sedan");
+        Marker("Room 4 door (clue)", c, new Vector3(6.6f, 1f, 7.85f)).AddComponent<MotelInspectable>().Set("room4_door", "Room 4 door");
+        var smell = Marker("Crate (clue)", crate, crate.position + Vector3.up * .6f);
+        smell.AddComponent<MotelInspectable>().Set("crate_smell", "The crate");
+        var card = Box("Mae's business card", c, pitCentre + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
+        var inspect = card.AddComponent<MotelInspectable>();
+        inspect.Set("mae_card", "Business card");
+        inspect.hideWhenFound = true;
+    }
+
+    private static GameObject Marker(string name, Transform parent, Vector3 at)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = at;
+        return go;
+    }
+
+    private static void Set(this MotelInspectable i, string clueId, string prompt)
+    {
+        i.clueId = clueId;
+        i.prompt = prompt;
+    }
+
+    // ---------------------------------------------------------------- NPCs
+
+    private static List<MotelNpc> Npcs(Transform parent, Vector3 pit)
+    {
+        var group = Group("NPCs", parent);
+        var stops = Group("Routine stops", group);
+        var list = new List<MotelNpc>
+        {
+            Npc(group, stops, MotelCast.Juno, "Juno", new Vector3(-8.6f, 0, -5.05f), new[]
+            {
+                (new Vector3(-8.6f, 0, -5.05f), 180f),   // behind the front desk
+                (new Vector3(-10.0f, 0, -7.6f), 270f),   // at the back counter / recorder
+                (new Vector3(-8.0f, 0, -5.05f), 180f),
+                (new Vector3(-4.5f, 0, -7.0f), 90f),     // stepping out the door
+            }),
+            Npc(group, stops, MotelCast.Rook, "Rook", new Vector3(6.6f, 0, 7.0f), new[]
+            {
+                (new Vector3(6.6f, 0, 7.0f), 180f),      // outside room 4
+                (new Vector3(4.6f, 0, 4.6f), 135f),      // keeping an eye on the crate
+                (new Vector3(-9.9f, 0, 3.7f), 270f),     // vending machine
+                (new Vector3(-2.0f, 0, 6.2f), 120f),     // walkway, watching the pit
+            }),
+            Npc(group, stops, MotelCast.Mae, "Mae", pit + new Vector3(3.5f, 0, 1.9f), new[]
+            {
+                (pit + new Vector3(3.5f, 0, 1.9f), 240f), // at the mixer
+                (pit + new Vector3(2.4f, 0, -2.4f), 0f),  // concrete bags
+                (pit + new Vector3(-.2f, 0, -1.9f), 0f),  // looking into the pit
+                (pit + new Vector3(3.6f, 0, -.2f), 270f),
+            }),
+            Npc(group, stops, MotelCast.Bram, "Bram", CrateStart + new Vector3(.9f, 0, 1.1f), new[]
+            {
+                (CrateStart + new Vector3(.9f, 0, 1.1f), 225f), // at the crate
+                (new Vector3(10.2f, 0, 7.6f), 0f),              // tool shed door
+                (new Vector3(9f, 0, .1f), 0f),                  // pickup tailgate
+            }),
+        };
+        return list;
+    }
+
+    private static MotelNpc Npc(Transform parent, Transform stops, string id, string name, Vector3 at, (Vector3 p, float yaw)[] routine)
+    {
+        var go = new GameObject($"{name} (NPC)");
+        go.transform.SetParent(parent, false);
+        go.transform.position = at;
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Body";
+        Object.DestroyImmediate(body.GetComponent<Collider>());
+        body.transform.SetParent(go.transform, false);
+        body.transform.localPosition = Vector3.up * .9f;
+        body.transform.localScale = new Vector3(.7f, .9f, .7f);
+        body.GetComponent<Renderer>().sharedMaterial = Mats[name];
+
+        var col = go.AddComponent<CapsuleCollider>();
+        col.center = Vector3.up * .9f;
+        col.height = 1.8f;
+        col.radius = .35f;
+
+        var agent = go.AddComponent<NavMeshAgent>();
+        agent.radius = .35f;
+        agent.height = 1.8f;
+        agent.angularSpeed = 360f;
+        agent.acceleration = 12f;
+        agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+
+        var npc = go.AddComponent<MotelNpc>();
+        npc.npcId = id;
+        int n = 0;
+        foreach (var (p, yaw) in routine)
+        {
+            var stop = new GameObject($"{name} stop {++n}").transform;
+            stop.SetParent(stops, false);
+            stop.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
+            npc.routine.Add(stop);
+        }
+        return npc;
+    }
+
+    // ---------------------------------------------------------------- player
+
+    private static MotelPlayer SandboxPlayer()
+    {
+        var player = new GameObject("Player (traveller)");
+        player.transform.SetPositionAndRotation(new Vector3(-3.2f, .05f, -9.2f), Quaternion.Euler(0, 20, 0));
+        var motor = player.AddComponent<CharacterController>();
+        motor.height = 1.8f;
+        motor.center = Vector3.up * .9f;
+        motor.radius = .35f;
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Body";
+        Object.DestroyImmediate(body.GetComponent<Collider>());
+        body.transform.SetParent(player.transform, false);
+        body.transform.localPosition = Vector3.up * .9f;
+        body.transform.localScale = new Vector3(.7f, .9f, .7f);
+        body.GetComponent<Renderer>().sharedMaterial = Mats["Player"];
+
+        var cam = new GameObject("Main Camera").AddComponent<Camera>();
+        cam.tag = "MainCamera";
+        cam.nearClipPlane = .05f;
+        cam.farClipPlane = 200;
+        cam.clearFlags = CameraClearFlags.Skybox;
+        cam.gameObject.AddComponent<AudioListener>();
+
+        var motel = player.AddComponent<MotelPlayer>();
+        motel.view = cam;
+        cam.fieldOfView = motel.fieldOfView;
+        cam.transform.position = player.transform.TransformPoint(motel.shoulderOffset);
+        cam.transform.LookAt(player.transform.TransformPoint(motel.lookAtOffset));
+        return motel;
+    }
+}

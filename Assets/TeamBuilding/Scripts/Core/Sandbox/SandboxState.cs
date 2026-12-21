@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace TeamBuilding.Social.Sandbox
+{
+    /// <summary>Tunable numbers for the motel sandbox. Runtime exposes a copy in the Inspector.</summary>
+    [Serializable]
+    public sealed class SandboxTuning
+    {
+        public float TalkRadius = 8f;          // speaking out loud: heard clearly
+        public float MuffledRadius = 14f;      // beyond this: "..."
+        public float WhisperRadius = 1.8f;     // Shift+Enter
+        public int MaxLineChars = 160;         // ~2 lines, player and NPC
+        public float MaxDeltaPerTurn = 15f;
+        public float HelpThreshold = 60f;      // willingness to push the crate
+        public float HelpQuitAnger = 55f;      // anger at Bram/helpers that makes a helper walk off
+        public float ArgueAnger = 55f;         // walks over and argues
+        public float ShoveAnger = 75f;         // shoves
+        public float SabotageAnger = 85f;      // sabotages the crate (anger at Bram or at the player who's helping)
+        public float AngerDecayPerSecond = .12f;
+        public float WillDecayPerSecond = .02f;
+        public float ShoveCooldown = 25f;
+        public float AmbientTalkInterval = 30f; // seconds between NPC-NPC chats when the model is free
+        public float CratePushSpeedTwo = .22f;  // m/s with exactly two pushers
+        public float CratePushSpeedMore = .45f; // m/s with three or more
+        public float SabotagePushBack = .15f;   // m/s backwards per saboteur
+        public int CrateDamageToOpen = 3;       // sabotage hits before the crate splits open
+        public int MemoryLines = 6;
+    }
+
+    /// <summary>What one NPC feels and knows right now.</summary>
+    public sealed class NpcMind
+    {
+        public readonly string Id;
+        public float Trust;                       // toward the player, 0-100
+        public float Will;                        // willingness to help push, 0-100
+        public readonly Dictionary<string, float> AngerAt = new(); // toward the player and each NPC, 0-100
+        public bool PlayerHasNumber;
+        public readonly List<string> Memory = new(); // recent things they heard or saw, newest last
+        public float LastShoveTime = -999f;
+
+        public NpcMind(CastMember c)
+        {
+            Id = c.Id;
+            Trust = c.StartTrust;
+            Will = c.StartWill;
+            PlayerHasNumber = c.Number == NumberRule.KnownAtStart;
+            AngerAt[MotelCast.Player] = 0;
+            foreach (var o in MotelCast.All) if (o.Id != c.Id) AngerAt[o.Id] = 0;
+            // Authored starting tensions.
+            if (c.Id == MotelCast.Juno) { AngerAt[MotelCast.Bram] = 25; AngerAt[MotelCast.Rook] = 20; }
+            if (c.Id == MotelCast.Mae) AngerAt[MotelCast.Rook] = 10;
+            if (c.Id == MotelCast.Bram) AngerAt[MotelCast.Juno] = 10;
+        }
+
+        public float Anger(string at) => AngerAt.TryGetValue(at ?? "", out var a) ? a : 0f;
+        public float MaxAnger => AngerAt.Values.DefaultIfEmpty(0).Max();
+        public string MostAngryAt => AngerAt.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+
+        public void Remember(string line, int max)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            Memory.Add(line);
+            while (Memory.Count > max) Memory.RemoveAt(0);
+        }
+    }
+
+    /// <summary>A short line for the event feed.</summary>
+    public readonly struct SandboxEvent
+    {
+        public readonly float Time;
+        public readonly string Text;
+        public SandboxEvent(float time, string text) { Time = time; Text = text; }
+    }
+
+    /// <summary>Everything about one evening. Pure data; Runtime reads and moves things.</summary>
+    public sealed class SandboxState
+    {
+        public readonly SandboxTuning Tuning;
+        public readonly Dictionary<string, NpcMind> Minds = new();
+        public readonly HashSet<string> FoundSecrets = new();
+        public readonly HashSet<string> FoundClues = new();
+        public readonly List<SandboxEvent> Events = new();
+        public float CrateProgress;  // 0 at room 4, 1 at the pit
+        public int CrateDamage;
+        public bool CrateOpen;
+        public bool CrateInPit;
+        public bool Poured;
+        public float Now;
+
+        public SandboxState(SandboxTuning tuning = null)
+        {
+            Tuning = tuning ?? new SandboxTuning();
+            foreach (var c in MotelCast.All) Minds[c.Id] = new NpcMind(c);
+        }
+
+        public NpcMind Mind(string id) => Minds.TryGetValue(id ?? "", out var m) ? m : null;
+        public bool HasNumber(string id) => Mind(id)?.PlayerHasNumber == true;
+
+        public void Log(string text)
+        {
+            Events.Add(new SandboxEvent(Now, text));
+            if (Events.Count > 40) Events.RemoveAt(0);
+        }
+    }
+}
