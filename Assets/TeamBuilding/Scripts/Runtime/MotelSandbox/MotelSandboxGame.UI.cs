@@ -48,7 +48,7 @@ namespace MotelSandbox
         private void AddBubble(Transform who, string name, string text, Audibility heard, bool whisper, bool action = false)
         {
             bubbles.RemoveAll(b => b.Who == who && !b.Action);
-            float life = Mathf.Clamp(2.5f + text.Length * .06f, 3.5f, 9f);
+            float life = Mathf.Clamp(2.5f + text.Length * .06f, who == player.transform ? 5f : 3.5f, 9f);
             bubbles.Add(new Bubble { Who = who, Name = name, Text = text, Heard = heard, Whisper = whisper, Action = action, Born = Time.time, Until = Time.time + life });
         }
 
@@ -88,6 +88,7 @@ namespace MotelSandbox
         {
             typing = true;
             openedFrame = Time.frameCount;
+            bubbles.RemoveAll(b => b.Who == player.transform);
             draft = "";
             player.InputLocked = true;
         }
@@ -120,6 +121,7 @@ namespace MotelSandbox
 
         private GUIStyle sText, sSmall, sName, sBubble, sMuted, sTitle, sField, sButton, sButtonOn, sToast, sTiny;
         private Texture2D tPanel, tCard, tBubble, tBubbleWhisper, tBarBg, tWhite, tField;
+        private static readonly Color BubbleColor = new(.85f, .85f, .85f, .97f), WhisperColor = new(.78f, .76f, .86f, .95f);
 
         private static Texture2D Tex(Color c)
         {
@@ -129,13 +131,29 @@ namespace MotelSandbox
             return t;
         }
 
+        /// <summary>A small rounded-corner texture for 9-slice bubbles (border = radius).</summary>
+        private static Texture2D Rounded(Color c, int radius)
+        {
+            int n = radius * 2 + 4;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float cx = Mathf.Clamp(x + .5f, radius, n - radius), cy = Mathf.Clamp(y + .5f, radius, n - radius);
+                float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(cx, cy));
+                t.SetPixel(x, y, new Color(c.r, c.g, c.b, c.a * Mathf.Clamp01(radius + .5f - d)));
+            }
+            t.Apply();
+            return t;
+        }
+
         private void Styles()
         {
             if (sText != null) return;
             tPanel = Tex(new Color(.07f, .07f, .09f, .88f));
             tCard = Tex(new Color(1, 1, 1, .05f));
-            tBubble = Tex(new Color(.96f, .93f, .86f, .95f));
-            tBubbleWhisper = Tex(new Color(.80f, .78f, .86f, .92f));
+            tBubble = Rounded(BubbleColor, 12);
+            tBubbleWhisper = Rounded(WhisperColor, 12);
             tBarBg = Tex(new Color(1, 1, 1, .12f));
             tWhite = Tex(Color.white);
             tField = Tex(new Color(1, 1, 1, .08f));
@@ -146,7 +164,7 @@ namespace MotelSandbox
             sMuted = new GUIStyle(sSmall) { normal = { textColor = new Color(1, 1, 1, .5f) } };
             sName = new GUIStyle(sText) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = false };
             sTitle = new GUIStyle(sText) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = false };
-            sBubble = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(12, 12, 8, 8), normal = { textColor = new Color(.12f, .11f, .12f), background = tBubble } };
+            sBubble = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(16, 16, 10, 10), border = new RectOffset(13, 13, 13, 13), normal = { textColor = new Color(.12f, .11f, .12f), background = tBubble } };
             sField = new GUIStyle(GUI.skin.textField) { fontSize = 20, padding = new RectOffset(10, 10, 8, 8), normal = { background = tField, textColor = cream }, focused = { background = tField, textColor = cream } };
             sButton = new GUIStyle(GUI.skin.button) { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 8, 6, 6), normal = { background = tCard, textColor = cream }, hover = { background = tBarBg, textColor = Color.white } };
             sButtonOn = new GUIStyle(sButton) { normal = { background = tBarBg, textColor = Color.white } };
@@ -210,23 +228,56 @@ namespace MotelSandbox
                 shown.Add((n.transform, MotelCast.NameOf(kv.Key), new string('.', 1 + (int)(Time.time * 3f) % 3), false, false, 1f));
             }
 
+            if (typing) shown.Add((player.transform, "You", string.IsNullOrEmpty(draft) ? "..." : draft, false, false, .75f));
             foreach (var s in shown)
             {
-                var head = s.who.position + Vector3.up * 2.25f;
-                var sp = cam.WorldToScreenPoint(head);
-                if (sp.z <= 0) continue;
-                float dist = Vector3.Distance(cam.transform.position, head);
-                float width = s.text.Length <= 4 ? 70 : Mathf.Min(360, 50 + s.text.Length * 10f);
+                bool mine = s.who == player.transform;
+                float width = s.text.Length <= 4 ? 76 : Mathf.Min(mine ? 440 : 360, 56 + s.text.Length * 10f);
                 var style = sBubble;
                 style.normal.background = s.whisper ? tBubbleWhisper : tBubble;
                 style.fontStyle = s.action || s.whisper ? FontStyle.Italic : FontStyle.Normal;
                 float bh = style.CalcHeight(new GUIContent(s.text), width);
-                var pos = new Vector2(sp.x / scale - width / 2, (Screen.height - sp.y) / scale - bh - 6);
+                float sw = Screen.width / scale, sh = Screen.height / scale;
+                Rect rect;
+                float dist;
+                if (mine)
+                {
+                    // Your own line sits beside your character, lower right (over-the-shoulder view), tail toward you.
+                    var anchorWorld = player.transform.position + Vector3.up * 1.35f + player.transform.right * .55f;
+                    var ap = cam.WorldToScreenPoint(anchorWorld);
+                    float ax = ap.z > 0 ? ap.x / scale : sw * .5f, ay = ap.z > 0 ? (Screen.height - ap.y) / scale : sh * .7f;
+                    rect = new Rect(ax + 24, ay - bh, width, bh);
+                    rect.x = Mathf.Clamp(rect.x, 10, sw - width - 10);
+                    rect.y = Mathf.Clamp(rect.y, 10, sh - bh - 130);
+                    dist = 0;
+                }
+                else
+                {
+                    var head = s.who.position + Vector3.up * 2.25f;
+                    var sp = cam.WorldToScreenPoint(head);
+                    if (sp.z <= 0) continue;
+                    dist = Vector3.Distance(cam.transform.position, head);
+                    rect = new Rect(sp.x / scale - width / 2, (Screen.height - sp.y) / scale - bh - 14, width, bh);
+                }
                 var old = GUI.color;
-                GUI.color = new Color(1, 1, 1, s.alpha * Mathf.Clamp01(1.6f - dist / 30f));
-                GUI.Label(new Rect(pos.x, pos.y, width, bh), s.text, style);
+                var bubbleColor = s.whisper ? WhisperColor : BubbleColor;
+                GUI.color = new Color(1, 1, 1, s.alpha * (mine ? 1f : Mathf.Clamp01(1.6f - dist / 30f)));
+                Tail(new Vector2(mine ? rect.x + 22 : rect.center.x, rect.yMax - 2), bubbleColor);
+                GUI.Label(rect, s.text, style);
                 GUI.color = old;
             }
+        }
+
+        /// <summary>The little pointer under a bubble: a rotated square half-hidden behind the bubble.</summary>
+        private void Tail(Vector2 at, Color c)
+        {
+            var oldMatrix = GUI.matrix;
+            var oldColor = GUI.color;
+            GUIUtility.RotateAroundPivot(45f, at);
+            GUI.color = new Color(c.r, c.g, c.b, c.a * oldColor.a);
+            GUI.DrawTexture(new Rect(at.x - 8, at.y - 8, 16, 16), tWhite);
+            GUI.matrix = oldMatrix;
+            GUI.color = oldColor;
         }
 
         private void DrawLog(float h)
