@@ -240,6 +240,7 @@ namespace MotelSandbox
             {
                 var a = npcs[i]; var b = npcs[j];
                 if (!a || !b || a.Busy || b.Busy) continue;
+                if (Pushers >= 2 && (a.AtCrate || b.AtCrate)) continue;
                 if (Vector3.Distance(a.transform.position, b.transform.position) <= 7f) pairs.Add((a.npcId, b.npcId));
             }
             var pick = SandboxRules.PickAmbientPair(State, pairs, rng);
@@ -392,6 +393,8 @@ namespace MotelSandbox
             {
                 crate.DropIntoPit();
                 State.CrateInPit = true;
+                Pushers = Saboteurs = 0;
+                crate.Speed = 0;
                 State.Log("The crate is in the pit");
                 if (bram) Speak(bram, "Done. Now where's my two hundred, Rook?", false);
             }
@@ -462,7 +465,7 @@ namespace MotelSandbox
         {
             MotelInspectable best = null;
             float bestScore = float.MaxValue;
-            foreach (var i in FindObjectsByType<MotelInspectable>(FindObjectsSortMode.None))
+            foreach (var i in FindObjectsByType<MotelInspectable>())
             {
                 if (!i.isActiveAndEnabled) continue;
                 var to = i.transform.position - player.transform.position;
@@ -516,6 +519,12 @@ namespace MotelSandbox
                     done = true;
                     inFlight = false;
                     LlmOnline = true;
+                    if (llm.LastResponseHitTokenLimit)
+                    {
+                        LlmStatus = "reply truncated: fallback line";
+                        job.Fail();
+                        return;
+                    }
                     LlmStatus = "online";
                     try { job.Ok(reply); }
                     catch (Exception e)

@@ -14,6 +14,8 @@ namespace MotelSandbox
     {
         [Header("Camera (over the shoulder)")]
         public Camera view;
+        [Tooltip("Only the floating area names follow the camera. Room numbers stay on the doors.")]
+        public Transform areaLabels;
         [Tooltip("Camera position relative to the player, in the player's facing space: x = right of the shoulder, y = up, z = back (negative).")]
         public Vector3 shoulderOffset = new(.65f, 1.65f, -2.4f);
         [Tooltip("Point the camera looks at, relative to the player (x right, y up, z forward).")]
@@ -47,6 +49,7 @@ namespace MotelSandbox
 
         private CharacterController motor;
         private Transform body;
+        private Renderer bodyRenderer;
         private float pitch, fall;
         private Vector3 camPos;
         private Vector3 knock;
@@ -55,11 +58,16 @@ namespace MotelSandbox
         {
             motor = GetComponent<CharacterController>();
             body = transform.Find("Body");
+            if (body) bodyRenderer = body.GetComponent<Renderer>();
             if (view) camPos = DesiredCameraPosition();
         }
 
         private void OnEnable() => SetCursor(true);
-        private void OnDisable() => SetCursor(false);
+        private void OnDisable()
+        {
+            if (bodyRenderer) bodyRenderer.forceRenderingOff = false;
+            SetCursor(false);
+        }
 
         public static void SetCursor(bool locked)
         {
@@ -113,9 +121,14 @@ namespace MotelSandbox
             if (!view) return;
             var target = DesiredCameraPosition();
             camPos = followSmoothing <= 0f ? target : Vector3.Lerp(camPos, target, 1f - Mathf.Exp(-Time.deltaTime / followSmoothing));
+            // A wall can push the camera right into the capsule at the front desk.
+            if (bodyRenderer) bodyRenderer.forceRenderingOff = (camPos - Pivot).sqrMagnitude < 1.5f * 1.5f;
             var look = LookPoint();
             view.transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(look - camPos));
             view.fieldOfView = fieldOfView;
+            if (Application.isPlaying && areaLabels)
+                for (int i = 0; i < areaLabels.childCount; i++)
+                    areaLabels.GetChild(i).rotation = view.transform.rotation;
         }
 
         private Quaternion Aim => transform.rotation * Quaternion.Euler(pitch, 0, 0);

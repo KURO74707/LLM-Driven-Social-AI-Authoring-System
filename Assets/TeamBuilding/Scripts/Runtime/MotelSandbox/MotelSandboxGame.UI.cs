@@ -166,7 +166,7 @@ namespace MotelSandbox
             DrawBubbles(scale);
             DrawLog(h);
             DrawPrompt(w, h);
-            if (showPanel) DrawPanel(w);
+            if (showPanel && !phoneOpen) DrawPanel(w);
             DrawToasts(w);
             DrawClue(w, h);
             if (phoneOpen) DrawPhone(w, h);

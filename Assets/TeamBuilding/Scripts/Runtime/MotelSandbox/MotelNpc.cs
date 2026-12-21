@@ -35,7 +35,8 @@ namespace MotelSandbox
         {
             agent = GetComponent<NavMeshAgent>();
             agent.speed = walkSpeed;
-            agent.stoppingDistance = .3f;
+            // Stop close enough even when the moving target is just under the 0.2 m repath threshold.
+            agent.stoppingDistance = .15f;
         }
 
         /// <summary>Stop and face someone for a while (being talked to).</summary>
@@ -78,7 +79,9 @@ namespace MotelSandbox
             {
                 case IntentKind.Help:
                     agent.speed = walkSpeed * 1.2f;
-                    AtCrate = Go(pushSpot, .45f);
+                    // Keep following inside the interaction radius so the count stays stable as the crate moves.
+                    Go(pushSpot, .22f);
+                    AtCrate = Near(pushSpot, .55f);
                     break;
                 case IntentKind.Sabotage:
                     agent.speed = hurrySpeed;

@@ -191,7 +191,8 @@ public static partial class MotelBlockoutBuilder
         // East wall with a 1.5 m door gap at z -7.6..-6.1 (wide enough for NavMesh agents).
         Wall("East wall (south)", o, new Vector3(x1 - t / 2, h / 2, (z0 + -7.6f) / 2), new Vector3(t, h, -7.6f - z0));
         Wall("East wall (north)", o, new Vector3(x1 - t / 2, h / 2, (-6.1f + z1) / 2), new Vector3(t, h, z1 - -6.1f));
-        Wall("Above door", o, new Vector3(x1 - t / 2, 2.6f, -6.85f), new Vector3(t, 1.2f, 1.5f));
+        // Leave clearance above the 2 m Humanoid bake height, including voxel rounding.
+        Wall("Above door", o, new Vector3(x1 - t / 2, 2.75f, -6.85f), new Vector3(t, .9f, 1.5f));
         // North wall: sill + lit window + header.
         Wall("North wall sill", o, new Vector3((x0 + x1) / 2, .45f, z1 - t / 2), new Vector3(x1 - x0, .9f, t));
         Box("Office window (lit)", o, new Vector3((x0 + x1) / 2, 1.55f, z1 - t / 2), new Vector3(x1 - x0 - .6f, 1.3f, .08f), "Window");

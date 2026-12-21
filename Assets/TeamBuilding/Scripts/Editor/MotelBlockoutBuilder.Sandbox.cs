@@ -21,6 +21,7 @@ public static partial class MotelBlockoutBuilder
 
     // The crate starts outside room 4 and is pushed in a straight line to the pit.
     private static readonly Vector3 CrateStart = new(6.6f, 0f, 5.4f);
+    private static readonly Vector3 MixerOffset = new(1.6f, 0, -.7f);
 
     [MenuItem("Team Building/Motel Sandbox/Build Motel Sandbox (v1 playable)")]
     public static void BuildSandbox()
@@ -38,6 +39,8 @@ public static partial class MotelBlockoutBuilder
             if (t && t.name == "Cone" && Vector3.Distance(new Vector3(t.position.x, 0, t.position.z), pitCentre + new Vector3(1.4f, 0, 1.4f)) < .2f)
                 Object.DestroyImmediate(t.gameObject);
 
+        // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
+        root.Find("Pipe pit/Cement mixer").position += MixerOffset;
         BakeSandboxNavMesh();
 
         var play = Group("Sandbox (v1)");
@@ -53,13 +56,15 @@ public static partial class MotelBlockoutBuilder
         var so = new SerializedObject(llm);
         var model = so.FindProperty("model");
         if (model != null && string.IsNullOrEmpty(model.stringValue)) model.stringValue = DefaultModel;
+        // Allow enough tokens for both speakers and a complete structured response.
+        so.FindProperty("maxTokens").intValue = 512;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         var game = new GameObject("Motel sandbox game").AddComponent<MotelSandboxGame>();
         game.llm = llm;
         game.player = player;
         game.crate = crate;
-        game.evening = Object.FindFirstObjectByType<MotelDuskCycle>();
+        game.evening = Object.FindAnyObjectByType<MotelDuskCycle>();
         game.npcs = npcs;
         game.pitFill = pitFill;
         game.pitFillFrom = fillFrom;
@@ -82,7 +87,7 @@ public static partial class MotelBlockoutBuilder
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         surface.BuildNavMesh();
         if (surface.navMeshData == null) { Debug.LogError("[MOTEL SANDBOX] NavMesh bake failed: NPCs won't walk."); return; }
-        if (AssetDatabase.LoadAssetAtPath<NavMeshData>(SandboxNavMeshPath)) AssetDatabase.DeleteAsset(SandboxNavMeshPath);
+        // CreateAsset replaces an existing bake in place, preserving its GUID even with version control offline.
         AssetDatabase.CreateAsset(surface.navMeshData, SandboxNavMeshPath);
     }
 
@@ -146,7 +151,7 @@ public static partial class MotelBlockoutBuilder
         Marker("Room 4 door (clue)", c, new Vector3(6.6f, 1f, 7.85f)).AddComponent<MotelInspectable>().Set("room4_door", "Room 4 door");
         var smell = Marker("Crate (clue)", crate, crate.position + Vector3.up * .6f);
         smell.AddComponent<MotelInspectable>().Set("crate_smell", "The crate");
-        var card = Box("Mae's business card", c, pitCentre + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
+        var card = Box("Mae's business card", c, pitCentre + MixerOffset + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
         var inspect = card.AddComponent<MotelInspectable>();
         inspect.Set("mae_card", "Business card");
         inspect.hideWhenFound = true;
@@ -188,12 +193,12 @@ public static partial class MotelBlockoutBuilder
                 (new Vector3(-9.9f, 0, 3.7f), 270f),     // vending machine
                 (new Vector3(-2.0f, 0, 6.2f), 120f),     // walkway, watching the pit
             }),
-            Npc(group, stops, MotelCast.Mae, "Mae", pit + new Vector3(3.5f, 0, 1.9f), new[]
+            Npc(group, stops, MotelCast.Mae, "Mae", pit + MixerOffset + new Vector3(3.5f, 0, 1.9f), new[]
             {
-                (pit + new Vector3(3.5f, 0, 1.9f), 240f), // at the mixer
+                (pit + MixerOffset + new Vector3(3.5f, 0, 1.9f), 240f), // at the mixer
                 (pit + new Vector3(2.4f, 0, -2.4f), 0f),  // concrete bags
                 (pit + new Vector3(-.2f, 0, -1.9f), 0f),  // looking into the pit
-                (pit + new Vector3(3.6f, 0, -.2f), 270f),
+                (pit + MixerOffset + new Vector3(3.6f, 0, -.2f), 270f),
             }),
             Npc(group, stops, MotelCast.Bram, "Bram", CrateStart + new Vector3(.9f, 0, 1.1f), new[]
             {
@@ -270,6 +275,7 @@ public static partial class MotelBlockoutBuilder
 
         var motel = player.AddComponent<MotelPlayer>();
         motel.view = cam;
+        motel.areaLabels = root.Find("Area labels (blockout)");
         cam.fieldOfView = motel.fieldOfView;
         cam.transform.position = player.transform.TransformPoint(motel.shoulderOffset);
         cam.transform.LookAt(player.transform.TransformPoint(motel.lookAtOffset));
