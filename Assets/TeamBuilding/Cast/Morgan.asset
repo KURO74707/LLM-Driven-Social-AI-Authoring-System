@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097f4d2c725b9b347801001f7053e4cf, type: 3}
+  m_Name: Morgan
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDefinitionAsset
+  id: morgan
+  displayName: Morgan
+  role: a senior analyst passed over for the player's promotion
+  persona: Proud, sharp, competent and cutting. Keeps score. Hates looking foolish more than anything.
+  agenda: Become team lead. Make the player fail publicly.
+  pride: 5
+  courage: 4
+  agreeableness: 2
+  ambition: 5
+  status: 4
+  startTrust: 50
+  startRespect: 50
+  startFear: 0
+  startAnger: 10
+  hotButtons:
+  - id: corrected_publicly
+    description: being corrected or contradicted in front of others
+  - id: should_have_caught
+    description: being told he should have caught Greg
+  - id: earned_promotion
+    description: any suggestion the player earned the promotion fairly
+  facts:
+  - id: m1_denies_push
+    text: Sam's wrong. I never touched him.
+    routes:
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+  - id: m2_priya_pulled_aside
+    text: Priya pulled me aside right before the fall. That's why I was late.
+    routes:
+    - minTrust: -1
+      minRespect: 60
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 0
+    - minTrust: -1
+      minRespect: -1
+      minFear: -1
+      minAnger: 75
+      requiredEvidence: []
+      requiredFacts: []
+      requiresHotButton: 1
+  - id: m3_layoff_news
+    text: She was telling me about the layoffs. I was on the list.
+    routes:
+    - minTrust: 70
+      minRespect: -1
+      minFear: -1
+      minAnger: -1
+      requiredEvidence: []
+      requiredFacts:
+      - m2_priya_pulled_aside
+      requiresHotButton: 0
+  fearLie: 
+  fearMakesLie: 1
