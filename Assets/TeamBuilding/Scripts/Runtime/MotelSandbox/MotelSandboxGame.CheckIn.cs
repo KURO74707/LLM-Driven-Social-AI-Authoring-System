@@ -79,6 +79,7 @@ namespace MotelSandbox
                 State.Situation = "The traveller is waiting to check in; Juno is searching for Otto's key ring. The traveller knows Bram has Otto's keys.";
                 Toast("New goal: tell Juno that Bram has the keys.", 5f, true);
             }
+            UpdateRoomGoal();
             if ((checkIn == CheckIn.Waiting || checkIn == CheckIn.KeysKnown) && Time.time - searchStarted >= keySearchSeconds)
             {
                 var juno = Npc(MotelCast.Juno);
@@ -106,10 +107,31 @@ namespace MotelSandbox
             if (juno) Line(juno, "Bram has Otto's keys? Of course he does. Room 3, door's open.");
         }
 
+        private bool doorWasBlocked = true;
+
+        private void UpdateRoomGoal()
+        {
+            if (checkIn != CheckIn.Done) return;
+            bool blocked = DoorBlocked;
+            if (blocked == doorWasBlocked) return;
+            doorWasBlocked = blocked;
+            Objective = blocked ? "Bram's crate is jammed against room 3. Get people to help push it." : "Your door is clear. Turn in, or stay and see this through.";
+            if (!blocked) Toast("Room 3's door is clear.", 4f, true);
+        }
+
+        /// <summary>E on your own door.</summary>
+        private void RoomDoor()
+        {
+            if (checkIn != CheckIn.Done) { ShowClue("Room 3", "Locked. You haven't checked in yet.", false); return; }
+            if (DoorBlocked) { ShowClue("Room 3", "Bram's crate is jammed right against your door. One person won't shift it.", false); return; }
+            ShowClue("Room 3", "Your room. Thin walls, one lamp. You could turn in... but the evening goes on outside.", false);
+        }
+
         private void FinishCheckIn()
         {
             checkIn = CheckIn.Done;
-            Objective = "Checked in: room 3. The evening is yours.";
+            doorWasBlocked = DoorBlocked;
+            Objective = doorWasBlocked ? "Checked in: room 3. Bram's crate is jammed against the door. Get people to help push it." : "Checked in: room 3. The evening is yours.";
             State.Situation = "The traveller has checked in to room 3 for the night.";
             Toast("Checked in: room 3", 5f, true);
         }

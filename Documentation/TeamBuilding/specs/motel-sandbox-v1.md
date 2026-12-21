@@ -27,8 +27,25 @@ shed, Otto's pickup). That gives you time to look around. Bram secretly has the 
 admit it and tell Juno to check in (and set Juno against Bram). Otherwise Juno gives up after 7 minutes and gives you
 room 3. NPCs who are angry at you don't follow you; they snap at you or shove you when you come close.
 
+## Why you stay out: the crate at your door (Dec 21)
+Bram has already dragged the crate from room 4 to just in front of **room 3, your room**. Alone he shoves it a few cm
+and it settles back while he catches his breath, so it never gets anywhere. Two pushers (you count as one) move it slowly
+in bursts with pauses; three push steadily and reach the pit well before sunset. Once it has moved ~1.4 m your door is
+clear and you are free to turn in (it doesn't have to reach the pit). Tuning: `CratePushSpeedOne/Two/More`,
+`PushBurstOne/Two`, `PushCycle`, `DoorClearDistance`.
+
+## Hints that something is in the crate (nothing says "body")
+- Flies circling the lid; a "sweet and rotten" smell line the first time you get close.
+- A `*thud*` from inside when the pushers stop; a dark drip trail on the ground as it moves.
+- Visible models: bent, mismatched (silver and rusty) nails hammered in crooked; a crooked handwritten label
+  "MAE - TOWER PARTS".
+- Clues (E): crate nails (closed in a hurry), crate label (loopy capitals, slanted R), loose nails by room 4 (same mix),
+  guest log (Rook's own signature: same slanted R), Otto's pickup (engine cold: he didn't drive to town, no key ring).
+- NPC knowledge: Mae's tower parts came last week and are unpacked, she expects no crate; Bram jokes it's heavier than
+  any machine parts he's moved. Otto's "crate_smell" clue was removed (too obvious).
+
 ## Rules (Core: `Scripts/Core/Sandbox`)
-- Crate needs 2+ pushers. Help comes from Will >= 60 (Bram always helps). Rook never helps.
+- Crate: see above (1 pusher rocks it in place, 2 slow bursts, 3 steady). Help comes from Will >= 60 (Bram always helps). Rook never helps.
 - Anger 55 argue, 75 shove, 85 sabotage (kick the crate back; 3 kicks split it open and Otto shows).
 - LLM returns strict JSON (reply, trust/anger/help deltas, admits_secret, gives_number). Deltas are clamped; secrets are
   only shareable when trust or found clues allow, so the LLM never decides facts.

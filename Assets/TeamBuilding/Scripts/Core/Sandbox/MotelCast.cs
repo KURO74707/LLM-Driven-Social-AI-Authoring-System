@@ -63,7 +63,7 @@ namespace TeamBuilding.Social.Sandbox
                 Id = Bram, Name = "Bram", Smalltalk = new[] { "his bad shoulder from hauling the crate", "the broken ice machine he keeps fixing", "his kid's school play he's missing tonight", "the tools in the shed he paid for himself", "the weather turning cold after dark", "Otto calling him lazy last week" }, ColorHex = "#4F7CA8", Role = "the motel handyman",
                 Personality = "earnest, stubborn, proud of hard work, bad at lying, hates being called a thief",
                 Goal = "get the crate into the pipe pit before Mae pours, because Rook promised him $200 for it",
-                PublicStory = "Rook told him the crate is old machine parts Otto wanted buried. Otto owes Bram three weeks of pay. Bram noticed the office camera light was off last night.",
+                PublicStory = "Rook told him the crate is old machine parts Otto wanted buried. Otto owes Bram three weeks of pay. Bram noticed the office camera light was off last night. He jokes the crate is heavier than any machine parts he's ever moved.",
                 Persuade = "honest help, respect for his work, the promise of getting paid",
                 Buttons = "being accused of stealing, people who watch and don't help",
                 StartTrust = 50, StartWill = 100, Number = NumberRule.Trust, NumberTrust = 60
@@ -93,7 +93,7 @@ namespace TeamBuilding.Social.Sandbox
                 Id = Mae, Name = "Mae", Smalltalk = new[] { "the concrete setting wrong if it gets cold", "her crew quitting on her", "her truck's bad transmission", "how Otto always paid late", "the burst pipe flooding the rooms", "her back after twenty years of pours" }, ColorHex = "#C9A23A", Role = "the concrete contractor",
                 Personality = "tired perfectionist, blunt, practical, wants the job done right and done tonight",
                 Goal = "finish the pour before dark and finally get paid",
-                PublicStory = "Otto has not paid her in two months. The pit is over a burst water pipe; no water in the rooms until it is sealed.",
+                PublicStory = "Otto has not paid her in two months. The pit is over a burst water pipe; no water in the rooms until it is sealed. Her pump tower parts came last week and are already unpacked; she isn't expecting any crate.",
                 Persuade = "anything that gets the pour done on time, respect for her craft",
                 Buttons = "people standing on her boards, being rushed, people slacking",
                 StartTrust = 45, StartWill = 35, Number = NumberRule.Pickup
@@ -135,7 +135,7 @@ namespace TeamBuilding.Social.Sandbox
                 Id = OttoInCrate, Owner = Rook, Title = "Otto is in the crate",
                 Truth = "You nailed Otto's body into the crate, took his wallet, and paid Bram and Mae with his cash to bury it in the pit tonight.",
                 Cover = "What is in the crate.",
-                TrustToShare = 101, RequiresSecret = "rook_fight", LeverageClues = new[] { "crate_smell" }, LeverageTrust = 30
+                TrustToShare = 101, RequiresSecret = "rook_fight", LeverageClues = new[] { "crate_label" }, LeverageTrust = 30
             },
             new SecretDef
             {
@@ -152,7 +152,12 @@ namespace TeamBuilding.Social.Sandbox
             new ClueDef { Id = "receipt_book", Title = "Receipt book", Text = "Cash receipts for room 2, last night 11:40. Room 2 isn't in the guest log." },
             new ClueDef { Id = "sedan", Title = "Dusty sedan", Text = "A room 2 key tag on the dash. A cash guest that isn't on the books. Under the seat: an empty envelope marked OTTO." },
             new ClueDef { Id = "room4_door", Title = "Room 4 door", Text = "Splintered from the inside. A dark smear on the frame, wiped badly." },
-            new ClueDef { Id = "crate_smell", Title = "The crate", Text = "Heavy. Something shifts when it moves. It smells of bleach." },
+            // Crate hints (Dec 21, Emily): nothing says "body" outright; the player has to put it together.
+            new ClueDef { Id = "crate_nails", Title = "Crate nails", Text = "Bent, mismatched nails, half of them hammered in crooked. Somebody closed this in a hurry." },
+            new ClueDef { Id = "crate_label", Title = "Crate label", Text = "Handwritten: MAE - TOWER PARTS. Loopy capitals, the R slanted hard to the right." },
+            new ClueDef { Id = "room4_nails", Title = "Loose nails", Text = "Bent nails scattered by room 4's door. The same mismatched mix as on the crate." },
+            new ClueDef { Id = "guest_log", Title = "Guest log", Text = "Room 4, long stay: Rook signed it himself. Loopy capitals, the R slanted hard to the right." },
+            new ClueDef { Id = "otto_pickup", Title = "Otto's pickup", Text = "Otto's truck. Engine cold, dust on the windshield. If he drove to town, he didn't take it. No key ring inside." },
             new ClueDef { Id = "mae_card", Title = "Business card", Text = "Mae Ortiz, Pools and Concrete. You now have her number.", GivesNumberOf = Mae },
         };
 

@@ -31,7 +31,7 @@ namespace TeamBuilding.Social.Tests
         public void OttoInCrateNeedsTheFightFirst()
         {
             var s = new SandboxState();
-            SandboxRules.FindClue(s, "crate_smell");
+            SandboxRules.FindClue(s, "crate_label");
             Assert.IsFalse(SandboxRules.CanShare(MotelCast.Secret(MotelCast.OttoInCrate), s));
             SandboxRules.Reveal(s, "rook_fight");
             Assert.IsTrue(SandboxRules.CanShare(MotelCast.Secret(MotelCast.OttoInCrate), s));
@@ -80,13 +80,20 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
-        public void CrateNeedsTwoPushersAndOpensAfterSabotage()
+        public void CratePushesInBurstsAndOpensAfterSabotage()
         {
             var t = new SandboxTuning();
-            Assert.AreEqual(0f, SandboxRules.CrateSpeed(t, 1, 0));
-            Assert.Greater(SandboxRules.CrateSpeed(t, 2, 0), 0f);
-            Assert.Greater(SandboxRules.CrateSpeed(t, 3, 0), SandboxRules.CrateSpeed(t, 2, 0));
-            Assert.Less(SandboxRules.CrateSpeed(t, 1, 1), 0f);
+            // One and two pushers shove, then pause; three never pause.
+            Assert.Greater(SandboxRules.CrateSpeed(t, 1, 0, 0f), 0f);
+            Assert.Less(SandboxRules.CrateSpeed(t, 1, 0, t.PushBurstOne + .1f), 0f); // settles back: alone gets nowhere
+            Assert.AreEqual(0f, SandboxRules.CrateSpeed(t, 2, 0, t.PushBurstTwo + .1f));
+            Assert.AreEqual(t.CratePushSpeedMore, SandboxRules.CrateSpeed(t, 3, 0, t.PushBurstTwo + .1f));
+            // Average speed rises a lot with each extra person.
+            float Avg(int n) { float sum = 0; for (int i = 0; i < 450; i++) sum += SandboxRules.CrateSpeed(t, n, 0, i * .01f); return sum / 450; }
+            Assert.AreEqual(0f, Avg(1), .002f);
+            Assert.Greater(Avg(2), .05f);
+            Assert.Greater(Avg(3), Avg(2) * 3);
+            Assert.Less(SandboxRules.CrateSpeed(t, 1, 1, 0f), 0f);
 
             var s = new SandboxState(t);
             for (int i = 0; i < t.CrateDamageToOpen - 1; i++) Assert.IsFalse(SandboxRules.DamageCrate(s, MotelCast.Juno));

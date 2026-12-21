@@ -22,8 +22,15 @@ namespace TeamBuilding.Social.Sandbox
         public float WillDecayPerSecond = .02f;
         public float ShoveCooldown = 25f;
         public float AmbientTalkInterval = 30f; // seconds between NPC-NPC chats when the model is free
-        public float CratePushSpeedTwo = .22f;  // m/s with exactly two pushers
-        public float CratePushSpeedMore = .45f; // m/s with three or more
+        // Crate pacing (Dec 21, Emily): Bram alone inches it and stops to breathe; two push slowly with pauses;
+        // three push steadily and reach the pit well before sunset.
+        public float CratePushSpeedOne = .05f;  // m/s while one person shoves
+        public float CratePushSpeedTwo = .16f;  // m/s while two shove
+        public float CratePushSpeedMore = .38f; // m/s with three or more, no pauses
+        public float PushBurstOne = 1.0f;       // seconds of shoving per cycle, one pusher
+        public float PushBurstTwo = 2.4f;       // seconds of shoving per cycle, two pushers
+        public float PushCycle = 4.5f;          // seconds per shove + catch-your-breath cycle
+        public float DoorClearDistance = 1.4f;  // metres the crate must move before room 3's door is free
         public float SabotagePushBack = .15f;   // m/s backwards per saboteur
         public int CrateDamageToOpen = 3;       // sabotage hits before the crate splits open
         public int MemoryLines = 6;

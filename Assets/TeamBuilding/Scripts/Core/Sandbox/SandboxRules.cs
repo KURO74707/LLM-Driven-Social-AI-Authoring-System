@@ -251,10 +251,27 @@ namespace TeamBuilding.Social.Sandbox
         }
 
         /// <summary>Crate speed toward the pit (negative = pushed back).</summary>
-        public static float CrateSpeed(SandboxTuning t, int pushers, int saboteurs)
+        public static float CrateSpeed(SandboxTuning t, int pushers, int saboteurs, float pushTime = 0f)
         {
-            float v = pushers >= 3 ? t.CratePushSpeedMore : pushers == 2 ? t.CratePushSpeedTwo : 0f;
+            float v = pushers >= 3 ? t.CratePushSpeedMore
+                : pushers == 2 ? (IsShoving(t, pushers, pushTime) ? t.CratePushSpeedTwo : 0f)
+                // Alone, Bram shoves it a few cm and it settles back while he breathes: it never really gets anywhere.
+                : pushers == 1 ? (IsShoving(t, pushers, pushTime) ? t.CratePushSpeedOne : -t.CratePushSpeedOne * t.PushBurstOne / Math.Max(.1f, t.PushCycle - t.PushBurstOne))
+                : 0f;
             return v - saboteurs * t.SabotagePushBack;
+        }
+
+        /// <summary>
+        /// One or two pushers shove in bursts and then stop to catch their breath, so you can see them struggle.
+        /// <paramref name="pushTime"/> is seconds since this group started pushing. Three or more never pause.
+        /// </summary>
+        public static bool IsShoving(SandboxTuning t, int pushers, float pushTime)
+        {
+            if (pushers <= 0) return false;
+            if (pushers >= 3) return true;
+            float burst = pushers == 1 ? t.PushBurstOne : t.PushBurstTwo;
+            float phase = pushTime % Math.Max(.1f, t.PushCycle);
+            return phase < burst;
         }
 
         /// <summary>Feelings drift back toward normal over time.</summary>

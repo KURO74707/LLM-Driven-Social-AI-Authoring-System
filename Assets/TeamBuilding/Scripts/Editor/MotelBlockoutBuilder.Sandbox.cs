@@ -19,8 +19,10 @@ public static partial class MotelBlockoutBuilder
     private const string SandboxNavMeshPath = "Assets/TeamBuilding/Scenes/Motel_Sandbox_NavMesh.asset";
     private const string DefaultModel = "zai-org/glm-4.6v-flash";
 
-    // The crate starts outside room 4 and is pushed in a straight line to the pit.
-    private static readonly Vector3 CrateStart = new(6.6f, 0f, 5.4f);
+    // Bram has already dragged the crate from room 4 to just in front of room 3 (the traveller's room).
+    // From here it is pushed in a straight line to the pit; room 3's door is free once it has moved ~1.4 m.
+    private static readonly Vector3 CrateStart = new(2.6f, 0f, 6.2f);
+    private static readonly Vector3 Room3Door = new(2.6f, 1f, 7.85f);
     private static readonly Vector3 MixerOffset = new(1.6f, 0, -.7f);
 
     [MenuItem("Team Building/Motel Sandbox/Build Motel Sandbox (v1 playable)")]
@@ -123,13 +125,77 @@ public static partial class MotelBlockoutBuilder
         obstacle.carving = true;
         obstacle.carveOnlyStationary = true;
 
+        CrateDetails(go.transform);
+
         var crate = go.AddComponent<MotelCrate>();
+        crate.stainMaterial = Mats["Stain"];
         crate.start = CrateStart;
         crate.pit = pitCentre;
         crate.dropDepth = PitDepth;
         crate.lid = lid.transform;
         crate.body = otto;
         return crate;
+    }
+
+    /// <summary>
+    /// What the player can read off the crate without opening it (Dec 21, Emily): hurried, bent, mismatched nails;
+    /// a fresh handwritten label "MAE - TOWER PARTS" in Rook's hand; flies over the lid.
+    /// </summary>
+    private static void CrateDetails(Transform crate)
+    {
+        var nails = new GameObject("Nails (hurried, mismatched)").transform;
+        nails.SetParent(crate, false);
+        // (local x, local z, tilt degrees, rusty?) along the lid's edges: uneven spacing, some bent over.
+        var spots = new (float x, float z, float tilt, bool rust)[]
+        {
+            (-.56f, -.55f, 4, false), (-.57f, -.18f, 38, true), (-.55f, .31f, 0, false), (-.58f, .6f, 62, true),
+            (.56f, -.6f, 12, true), (.55f, -.05f, 0, false), (.57f, .12f, 47, false), (.56f, .58f, 8, true),
+            (-.2f, -.62f, 70, false), (.25f, -.63f, 3, true), (.1f, .64f, 30, false),
+        };
+        int n = 0;
+        foreach (var (x, z, tilt, rust) in spots)
+        {
+            var nail = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            nail.name = tilt > 25 ? $"Nail {++n} (bent)" : $"Nail {++n}";
+            Object.DestroyImmediate(nail.GetComponent<Collider>());
+            nail.transform.SetParent(nails, false);
+            nail.transform.localPosition = new Vector3(x, .99f, z);
+            nail.transform.localRotation = Quaternion.Euler(tilt, (n * 47) % 360, 0);
+            nail.transform.localScale = new Vector3(.028f, .05f, .028f);
+            nail.GetComponent<Renderer>().sharedMaterial = Mats[rust ? "Rust" : "Metal"];
+            var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            head.name = "Head";
+            Object.DestroyImmediate(head.GetComponent<Collider>());
+            head.transform.SetParent(nail.transform, false);
+            head.transform.localPosition = Vector3.up * 1f;
+            head.transform.localScale = new Vector3(2.2f, .12f, 2.2f);
+            head.GetComponent<Renderer>().sharedMaterial = Mats[rust ? "Rust" : "Metal"];
+        }
+
+        // Label on the side the traveller first sees (local +x), slightly crooked.
+        var label = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        label.name = "Label: MAE - TOWER PARTS";
+        Object.DestroyImmediate(label.GetComponent<Collider>());
+        label.transform.SetParent(crate, false);
+        label.transform.localPosition = new Vector3(.635f, .55f, .1f);
+        label.transform.localRotation = Quaternion.Euler(3, 0, 0);
+        label.transform.localScale = new Vector3(.01f, .26f, .62f);
+        label.GetComponent<Renderer>().sharedMaterial = Mats["Card"];
+        var text = new GameObject("Handwriting").AddComponent<TextMesh>();
+        text.transform.SetParent(crate, false);
+        text.transform.localPosition = new Vector3(.643f, .55f, .1f);
+        text.transform.localRotation = Quaternion.Euler(0, -90, -3);
+        text.text = "MAE -\nTOWER PARTS";
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        text.fontStyle = FontStyle.Italic;
+        text.fontSize = 48;
+        text.characterSize = .011f;
+        text.color = new Color(.1f, .08f, .08f);
+
+        var flies = new GameObject("Flies").AddComponent<MotelCrateFlies>();
+        flies.transform.SetParent(crate, false);
+        flies.material = Mats["Fly"];
     }
 
     private static Transform PitFill(Transform parent, Vector3 pitCentre, out Vector3 from, out Vector3 to)
@@ -151,8 +217,27 @@ public static partial class MotelBlockoutBuilder
             .AddComponent<MotelInspectable>().Set("receipt_book", "Receipt book");
         Marker("Sedan (driver door)", c, new Vector3(4.9f, 1f, -3.6f)).AddComponent<MotelInspectable>().Set("sedan", "Dusty sedan");
         Marker("Room 4 door (clue)", c, new Vector3(6.6f, 1f, 7.85f)).AddComponent<MotelInspectable>().Set("room4_door", "Room 4 door");
-        var smell = Marker("Crate (clue)", crate, crate.position + Vector3.up * .6f);
-        smell.AddComponent<MotelInspectable>().Set("crate_smell", "The crate");
+        Marker("Crate nails (clue)", crate, crate.position + Vector3.up * 1f).AddComponent<MotelInspectable>().Set("crate_nails", "Crate nails");
+        Marker("Crate label (clue)", crate, crate.TransformPoint(new Vector3(.7f, .55f, .1f))).AddComponent<MotelInspectable>().Set("crate_label", "Crate label");
+        Box("Guest log", c, new Vector3(-9.3f, 1.13f, -6.15f), new Vector3(.36f, .05f, .26f), "Desk", collider: false)
+            .AddComponent<MotelInspectable>().Set("guest_log", "Guest log");
+        Marker("Otto's pickup (driver door)", c, new Vector3(7.9f, 1f, 3.2f)).AddComponent<MotelInspectable>().Set("otto_pickup", "Otto's pickup");
+        Marker("Room 3 door (yours)", c, Room3Door).AddComponent<MotelInspectable>().Set("room3_door", "Room 3 (yours)");
+
+        // Loose nails by room 4, the same mismatched mix as on the crate.
+        var loose = Group("Loose nails by room 4", c);
+        for (int i = 0; i < 6; i++)
+        {
+            var nail = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            nail.name = "Loose nail";
+            Object.DestroyImmediate(nail.GetComponent<Collider>());
+            nail.transform.SetParent(loose, false);
+            nail.transform.position = new Vector3(5.7f + i * .23f, .135f, 7.15f + (i % 3) * .12f);
+            nail.transform.rotation = Quaternion.Euler(90, i * 61, 0);
+            nail.transform.localScale = new Vector3(.03f, .055f, .03f);
+            nail.GetComponent<Renderer>().sharedMaterial = Mats[i % 2 == 0 ? "Rust" : "Metal"];
+        }
+        Marker("Loose nails (clue)", c, new Vector3(6.3f, .4f, 7.25f)).AddComponent<MotelInspectable>().Set("room4_nails", "Loose nails");
         var card = Box("Mae's business card", c, pitCentre + MixerOffset + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
         var inspect = card.AddComponent<MotelInspectable>();
         inspect.Set("mae_card", "Business card");
@@ -205,9 +290,9 @@ public static partial class MotelBlockoutBuilder
                 (pit + new Vector3(-.2f, 0, -1.9f), 0f),  // looking into the pit
                 (pit + MixerOffset + new Vector3(3.6f, 0, -.2f), 270f),
             }),
-            Npc(group, stops, MotelCast.Bram, "Bram", CrateStart + new Vector3(.9f, 0, 1.1f), new[]
+            Npc(group, stops, MotelCast.Bram, "Bram", CrateStart + new Vector3(.3f, 0, 1.0f), new[]
             {
-                (CrateStart + new Vector3(.9f, 0, 1.1f), 225f), // at the crate
+                (CrateStart + new Vector3(.3f, 0, 1.0f), 197f), // behind the crate, by room 3
                 (new Vector3(10.2f, 0, 7.6f), 0f),              // tool shed door
                 (new Vector3(9f, 0, .1f), 0f),                  // pickup tailgate
             }),

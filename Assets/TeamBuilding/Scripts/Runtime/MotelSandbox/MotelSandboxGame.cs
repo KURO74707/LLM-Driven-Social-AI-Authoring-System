@@ -436,8 +436,12 @@ namespace MotelSandbox
             if (player.HoldingInteract && Vector3.Distance(player.transform.position, crate.PushSpot(1)) <= 1.6f) Pushers++;
             var saboteurs = npcs.Where(n => n && n.Intent.Kind == IntentKind.Sabotage && n.AtCrate && !n.Busy).ToList();
             Saboteurs = saboteurs.Count;
-            crate.Speed = State.CrateOpen ? 0 : SandboxRules.CrateSpeed(tuning, Pushers, Saboteurs);
+            if (Pushers != lastPushers) { lastPushers = Pushers; pushStartedAt = Time.time; }
+            float pushTime = Time.time - pushStartedAt;
+            bool shoving = SandboxRules.IsShoving(tuning, Pushers, pushTime);
+            crate.Speed = State.CrateOpen ? 0 : SandboxRules.CrateSpeed(tuning, Pushers, Saboteurs, pushTime);
             State.CrateProgress = crate.Progress;
+            CrateHints(shoving);
 
             foreach (var s in saboteurs)
             {
@@ -465,6 +469,40 @@ namespace MotelSandbox
                 State.Log("The crate is in the pit");
                 if (bram) Speak(bram, "Done. Now where's my two hundred, Rook?", false);
             }
+        }
+
+        private int lastPushers;
+        private bool wasShoving, smelled;
+        private float pushStartedAt, nextThud, nextBreath;
+
+        /// <summary>The room 3 door is blocked until the crate has moved a little way off it.</summary>
+        public bool DoorBlocked => crate && !State.CrateOpen && crate.Moved < tuning.DoorClearDistance;
+
+        /// <summary>Little hints that something is wrong with the crate. Nothing says "body".</summary>
+        private void CrateHints(bool shoving)
+        {
+            float d = Vector3.Distance(player.transform.position, crate.transform.position);
+            if (!smelled && d <= 2.2f)
+            {
+                smelled = true;
+                Toast("Something sweet and rotten hangs in the air by the crate.", 5f);
+            }
+            if (wasShoving && !shoving && Pushers > 0 && Pushers < 3)
+            {
+                // The crate rocks back down: something inside shifts.
+                if (d <= 10f && Time.time >= nextThud)
+                {
+                    nextThud = Time.time + Random.Range(14f, 22f);
+                    AddBubble(crate.transform, "Crate", "*thud*", Audibility.Clear, false, action: true);
+                }
+                var bram = Npc(MotelCast.Bram);
+                if (bram && bram.AtCrate && Time.time >= nextBreath)
+                {
+                    nextBreath = Time.time + Random.Range(9f, 15f);
+                    AddBubble(bram.transform, "Bram", Pushers == 1 ? "(leans on the crate, catching his breath)" : "(stops to breathe)", Audibility.Clear, false, action: true);
+                }
+            }
+            wasShoving = shoving;
         }
 
         private void CrateOpened()
@@ -550,6 +588,7 @@ namespace MotelSandbox
         {
             var i = Focused();
             if (!i) return;
+            if (i.clueId == "room3_door") { RoomDoor(); return; }
             var clue = MotelCast.Clue(i.clueId);
             bool isNew = SandboxRules.FindClue(State, i.clueId);
             if (clue != null) ShowClue(clue.Title, clue.Text, isNew);
