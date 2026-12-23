@@ -345,12 +345,12 @@ namespace MotelSandbox
                 }
             }
 
-            int slot = 0;
+            AssignPushSlots();
             foreach (var n in npcs)
             {
                 if (!n) continue;
                 var target = n.Intent.Target != null ? Body(n.Intent.Target) : null;
-                n.Tick(crate ? crate.PushSpot(n.Intent.Kind == IntentKind.Help ? slot++ : 0) : n.transform.position,
+                n.Tick(crate ? crate.PushSpot(pushSlot.GetValueOrDefault(n.npcId)) : n.transform.position,
                        crate ? crate.SabotageSpot : n.transform.position, target);
                 if (grudge.TryGetValue(n.npcId, out var g) && !n.Busy && n.Near(player.transform.position, 2.2f))
                 {

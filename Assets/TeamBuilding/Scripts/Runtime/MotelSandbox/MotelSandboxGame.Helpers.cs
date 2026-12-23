@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TeamBuilding.Social.Sandbox;
 using UnityEngine;
@@ -28,6 +29,24 @@ namespace MotelSandbox
             "It's rocking, but it won't roll on the gravel. We need one more.",
             "Two of us won't get it across the lot. Get someone else.",
         };
+        // Each helper keeps the same push spot while they help, so a helper coming back from a break doesn't swap
+        // spots with someone already pushing and leave both standing in each other's way (Codex playtest, 079cc0d).
+        // Slot 1 (the middle) is the traveller's, so NPCs take the sides first.
+        private static readonly int[] SlotOrder = { 0, 2, 1 };
+        private readonly Dictionary<string, int> pushSlot = new();
+
+        private void AssignPushSlots()
+        {
+            foreach (var n in npcs)
+                if (n && n.Intent.Kind != IntentKind.Help) pushSlot.Remove(n.npcId);
+            foreach (var n in npcs)
+            {
+                if (!n || n.Intent.Kind != IntentKind.Help || pushSlot.ContainsKey(n.npcId)) continue;
+                int free = SlotOrder.FirstOrDefault(x => !pushSlot.ContainsValue(x));
+                pushSlot[n.npcId] = pushSlot.Count < SlotOrder.Length ? free : 0;
+            }
+        }
+
         private float nextLotLineAt;
         private bool doorWasClear;
 
