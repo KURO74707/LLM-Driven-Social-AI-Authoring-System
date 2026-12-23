@@ -180,6 +180,13 @@ public static partial class MotelBlockoutBuilder
                 var point = root.Find($"Lights/Porch light {room + 1}");
                 if (point) point.position = go.GetComponent<Renderer>().bounds.center + Vector3.back * .15f;
             }
+            if (piece == "Street_Lamp_Lens")
+            {
+                // Reuse the dusk-controlled light belonging to this pole.
+                var lamp = root.Find("Lights").GetComponentsInChildren<Light>(true)
+                    .FirstOrDefault(l => l.name == "Sodium light" && Vector3.Distance(l.transform.position, at + Vector3.up * 5.2f) < 1f);
+                if (lamp) lamp.transform.position = at + holder.rotation * new Vector3(0, 5.25f, .6f);
+            }
             placed++;
         }
         return placed;
