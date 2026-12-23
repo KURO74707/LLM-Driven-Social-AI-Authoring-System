@@ -5,8 +5,8 @@ namespace MotelSandbox
     /// <summary>A few flies (tiny dark specks) circling the crate lid. A hint, never spelled out.</summary>
     public sealed class MotelCrateFlies : MonoBehaviour
     {
-        [Min(1)] public int count = 7;
-        public float radius = .55f, height = 1.05f;
+        [Min(1)] public int count = 2;
+        public float radius = .9f, height = 1.35f;
         public Material material;
 
         private Transform[] flies;
@@ -22,7 +22,7 @@ namespace MotelSandbox
                 f.name = "Fly";
                 Destroy(f.GetComponent<Collider>());
                 f.transform.SetParent(transform, false);
-                f.transform.localScale = Vector3.one * .035f;
+                f.transform.localScale = Vector3.one * .018f;
                 if (material) f.GetComponent<Renderer>().sharedMaterial = material;
                 flies[i] = f.transform;
                 seeds[i] = Random.Range(0f, 100f);

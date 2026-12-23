@@ -146,11 +146,10 @@ public static partial class MotelBlockoutBuilder
         var nails = new GameObject("Nails (hurried, mismatched)").transform;
         nails.SetParent(crate, false);
         // (local x, local z, tilt degrees, rusty?) along the lid's edges: uneven spacing, some bent over.
+        // Dec 23 (Emily): fewer, subtler. Mostly flush; just one sticks up bent and one is rusty.
         var spots = new (float x, float z, float tilt, bool rust)[]
         {
-            (-.56f, -.55f, 4, false), (-.57f, -.18f, 38, true), (-.55f, .31f, 0, false), (-.58f, .6f, 62, true),
-            (.56f, -.6f, 12, true), (.55f, -.05f, 0, false), (.57f, .12f, 47, false), (.56f, .58f, 8, true),
-            (-.2f, -.62f, 70, false), (.25f, -.63f, 3, true), (.1f, .64f, 30, false),
+            (-.56f, -.5f, 3, false), (-.57f, .35f, 0, false), (.56f, -.2f, 34, false), (.55f, .55f, 5, true), (.2f, -.62f, 0, false),
         };
         int n = 0;
         foreach (var (x, z, tilt, rust) in spots)
@@ -159,16 +158,16 @@ public static partial class MotelBlockoutBuilder
             nail.name = tilt > 25 ? $"Nail {++n} (bent)" : $"Nail {++n}";
             Object.DestroyImmediate(nail.GetComponent<Collider>());
             nail.transform.SetParent(nails, false);
-            nail.transform.localPosition = new Vector3(x, .99f, z);
+            nail.transform.localPosition = new Vector3(x, tilt > 25 ? .985f : .965f, z);
             nail.transform.localRotation = Quaternion.Euler(tilt, (n * 47) % 360, 0);
-            nail.transform.localScale = new Vector3(.028f, .05f, .028f);
+            nail.transform.localScale = new Vector3(.018f, tilt > 25 ? .035f : .012f, .018f);
             nail.GetComponent<Renderer>().sharedMaterial = Mats[rust ? "Rust" : "Metal"];
             var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             head.name = "Head";
             Object.DestroyImmediate(head.GetComponent<Collider>());
             head.transform.SetParent(nail.transform, false);
             head.transform.localPosition = Vector3.up * 1f;
-            head.transform.localScale = new Vector3(2.2f, .12f, 2.2f);
+            head.transform.localScale = new Vector3(1.8f, tilt > 25 ? .15f : .4f, 1.8f);
             head.GetComponent<Renderer>().sharedMaterial = Mats[rust ? "Rust" : "Metal"];
         }
 
@@ -180,7 +179,7 @@ public static partial class MotelBlockoutBuilder
         label.transform.localPosition = new Vector3(.635f, .55f, .1f);
         label.transform.localRotation = Quaternion.Euler(3, 0, 0);
         label.transform.localScale = new Vector3(.01f, .26f, .62f);
-        label.GetComponent<Renderer>().sharedMaterial = Mats["Card"];
+        label.GetComponent<Renderer>().sharedMaterial = Mats["Label"];
         var text = new GameObject("Handwriting").AddComponent<TextMesh>();
         text.transform.SetParent(crate, false);
         text.transform.localPosition = new Vector3(.643f, .55f, .1f);
@@ -191,11 +190,12 @@ public static partial class MotelBlockoutBuilder
         text.fontStyle = FontStyle.Italic;
         text.fontSize = 48;
         text.characterSize = .011f;
-        text.color = new Color(.1f, .08f, .08f);
+        text.color = new Color(.22f, .19f, .17f, .9f); // TextMesh is unlit: keep the ink dim so it doesn't glow in shadow
 
         var flies = new GameObject("Flies").AddComponent<MotelCrateFlies>();
         flies.transform.SetParent(crate, false);
         flies.material = Mats["Fly"];
+        flies.count = 2;
     }
 
     private static Transform PitFill(Transform parent, Vector3 pitCentre, out Vector3 from, out Vector3 to)

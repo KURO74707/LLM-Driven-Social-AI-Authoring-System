@@ -64,6 +64,7 @@ public static partial class MotelBlockoutBuilder
         ("Juno",      new Color(0xB5 / 255f, 0x52 / 255f, 0x4A / 255f), false),
         ("Rook",      new Color(0x7A / 255f, 0x5A / 255f, 0x9E / 255f), false),
         ("Fly",       new Color(.05f, .05f, .05f), false),
+        ("Label",     new Color(.78f, .74f, .64f), false),   // lit, so it takes the crate's light and shadow
         ("Stain",     new Color(.20f, .11f, .08f), false),
         ("Rust",      new Color(.48f, .27f, .15f), false),
         ("Mae",       new Color(0xC9 / 255f, 0xA2 / 255f, 0x3A / 255f), false),
