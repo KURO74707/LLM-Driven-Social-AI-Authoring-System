@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using MotelSandbox;
@@ -41,6 +42,8 @@ public static partial class MotelBlockoutBuilder
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
             if (t && t.name == "Cone" && Vector3.Distance(new Vector3(t.position.x, 0, t.position.z), pitCentre + new Vector3(1.4f, 0, 1.4f)) < .2f)
                 Object.DestroyImmediate(t.gameObject);
+
+        ConeModels(root.Find("Pipe pit"));
 
         // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
         root.Find("Pipe pit/Cement mixer").position += MixerOffset;
@@ -264,6 +267,49 @@ public static partial class MotelBlockoutBuilder
         var col = holder.gameObject.AddComponent<BoxCollider>();
         col.center = Vector3.up * b.size.y * .5f;
         col.size = b.size;
+    }
+
+    // The Blender traffic cones (Dec 23): files from E:\USC\00_SideProject\models\traffic-cones.
+    // One FBX with three separate cones (upright, dented, knocked over), 0.7 m tall upright.
+    private const string ConesFbx = "Assets/TeamBuilding/Art/TrafficCones/TrafficCones.fbx";
+
+    /// <summary>
+    /// Swap each grey pit cone for one of the Blender cones (in name order), standing where the placeholder stood,
+    /// with a box collider around the model in place of the placeholder's cylinder.
+    /// </summary>
+    private static void ConeModels(Transform pit)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ConesFbx);
+        if (!pit || !prefab) return;
+        var kinds = new List<string>();
+        foreach (Transform child in prefab.transform)
+            if (child.GetComponentInChildren<Renderer>()) kinds.Add(child.name);
+        kinds.Sort();
+        if (kinds.Count == 0) return;
+        var placeholders = new List<Transform>();
+        foreach (Transform t in pit) if (t.name == "Cone") placeholders.Add(t);
+        for (int i = 0; i < placeholders.Count; i++)
+        {
+            var ph = placeholders[i];
+            var basePos = new Vector3(ph.position.x, 0, ph.position.z);
+            ph.GetComponent<Renderer>().enabled = false;
+            Object.DestroyImmediate(ph.GetComponent<Collider>());
+            var holder = new GameObject($"Cone (model {i + 1})").transform;
+            holder.SetParent(pit, false);
+            holder.position = basePos;
+            holder.rotation = Quaternion.Euler(0, i * 73f, 0);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.transform.SetParent(holder, false);
+            string keep = kinds[i % kinds.Count];
+            foreach (Transform child in model.transform.Cast<Transform>().ToList())
+                if (child.name != keep) Object.DestroyImmediate(child.gameObject);
+            foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            var b = LocalBounds(holder, model);
+            model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+            var col = holder.gameObject.AddComponent<BoxCollider>();
+            col.center = Vector3.up * b.size.y * .5f;
+            col.size = b.size;
+        }
     }
 
     private static Transform FindNamed(Transform parent, string part)
