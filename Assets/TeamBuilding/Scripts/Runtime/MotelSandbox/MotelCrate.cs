@@ -26,6 +26,8 @@ namespace MotelSandbox
 
         /// <summary>Metres per second along the path (negative = pushed back toward room 4).</summary>
         public float Speed { get; set; }
+        /// <summary>Progress the crate can't rock back below (keeps room 3 clear once it is). 0 = no floor.</summary>
+        public float RockingFloor { get; set; }
         public float Progress { get; private set; }
         public bool InPit { get; private set; }
         public Vector3 Direction => (pit - start).normalized;
@@ -56,7 +58,7 @@ namespace MotelSandbox
         private void Update()
         {
             if (InPit) return;
-            if (Mathf.Abs(Speed) > .0001f && Length > .01f) SetProgress(Progress + Speed * Time.deltaTime / Length);
+            if (Mathf.Abs(Speed) > .0001f && Length > .01f) SetProgress(Mathf.Max(RockingFloor, Progress + Speed * Time.deltaTime / Length));
             Drip();
         }
 

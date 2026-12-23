@@ -440,6 +440,9 @@ namespace MotelSandbox
             if (player.HoldingInteract && Vector3.Distance(player.transform.position, crate.PushSpot(1)) <= 1.6f) Pushers++;
             var saboteurs = npcs.Where(n => n && n.Intent.Kind == IntentKind.Sabotage && n.AtCrate && !n.Busy).ToList();
             Saboteurs = saboteurs.Count;
+            // Rocking must not re-block room 3 or restart Bram's hint timer. Sabotage still can (from Codex playtest).
+            if (Saboteurs > 0) crate.RockingFloor = 0f;
+            else if (crate.RockingFloor == 0f && crate.Moved >= tuning.DoorClearDistance) crate.RockingFloor = crate.Progress;
             if (Pushers != lastPushers) { lastPushers = Pushers; pushStartedAt = Time.time; }
             float pushTime = Time.time - pushStartedAt;
             bool shoving = SandboxRules.IsShoving(tuning, Pushers, pushTime);
