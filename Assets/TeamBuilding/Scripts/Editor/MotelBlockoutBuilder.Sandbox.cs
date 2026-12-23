@@ -198,7 +198,7 @@ public static partial class MotelBlockoutBuilder
     // The Blender vending machine (Dec 23): files from E:\USC\00_SideProject\models\vending-machine.
     private const string VendingFbx = "Assets/TeamBuilding/Art/VendingMachine/VendingMachine.fbx";
     // Turn the model if its front doesn't face the alcove opening (+x) after import.
-    private const float VendingYaw = 0f;
+    private const float VendingYaw = 90f; // the FBX front faces +z
 
     /// <summary>
     /// Replace a grey placeholder box's look with an imported model, if the FBX is in the project: the model is
