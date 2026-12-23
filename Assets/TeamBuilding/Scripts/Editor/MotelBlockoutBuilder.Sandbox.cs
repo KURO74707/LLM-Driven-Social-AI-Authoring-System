@@ -237,7 +237,7 @@ public static partial class MotelBlockoutBuilder
     // The Blender cement mixer (Dec 23): files from E:\USC\00_SideProject\models\cement-mixer.
     private const string MixerFbx = "Assets/TeamBuilding/Art/CementMixer/CementMixer.fbx";
     // Turn the model if it faces the wrong way after import (drum mouth should face the pit, -x).
-    private const float MixerYaw = 0f;
+    private const float MixerYaw = -90f; // drum mouth faces +z in the FBX
 
     /// <summary>
     /// Swap the grey mixer (frame, drum, wheels) for the Blender model if it's imported. Kept at its own size
