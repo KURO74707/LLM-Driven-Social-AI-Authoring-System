@@ -55,6 +55,7 @@ public static partial class MotelBlockoutBuilder
         // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
         root.Find("Pipe pit/Cement mixer").position += MixerOffset;
         MixerModel(root.Find("Pipe pit/Cement mixer"), pitCentre + MixerOffset + new Vector3(2.6f, 0, 1.1f));
+        KitDoorsAndCars();
         BakeSandboxNavMesh();
 
         var play = Group("Sandbox (v1)");
@@ -62,6 +63,7 @@ public static partial class MotelBlockoutBuilder
         var crate = Crate(play, pitCentre);
         var pitFill = PitFill(play, pitCentre, out var fillFrom, out var fillTo);
         Clues(play, crate.transform, pitCentre);
+        KitClues(play.Find("Clues"));
         var npcs = Npcs(play, pitCentre);
         var player = SandboxPlayer();
 

@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// The rest of the motel from Blender (Dec 23, Emily: "start with group 1 and put them in unity, then group 2,
+/// group 3"). Files are on Emily's laptop under E:\USC\00_SideProject\models\ and copied into
+/// Assets/TeamBuilding/Art/&lt;Name&gt;/; with an FBX missing, its grey placeholder stays. Kit pieces are real size in
+/// metres with their front on +Z at yaw 0, pivots as noted, and pieces in one FBX spread apart, so each piece is placed
+/// by name with its local position reset. Grey placeholders keep their colliders (cover, overhearing, NavMesh) but stop
+/// drawing.
+/// </summary>
+public static partial class MotelBlockoutBuilder
+{
+    private const string KitArt = "Assets/TeamBuilding/Art/";
+
+    /// <summary>
+    /// Place pieces of an FBX at <paramref name="at"/> / <paramref name="yaw"/> with their pivots on that point.
+    /// Each kept piece's local position is reset; its local rotation too unless listed in <paramref name="keepRotation"/>.
+    /// Returns null when the FBX or none of the pieces is there.
+    /// </summary>
+    private static GameObject PlacePieces(string fbx, Transform parent, Vector3 at, float yaw, string name,
+        string[] pieces, params string[] keepRotation)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        if (!prefab || !pieces.Any(p => prefab.transform.Find(p))) return null;
+        var holder = new GameObject(name).transform;
+        holder.SetParent(parent, false);
+        holder.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        model.transform.SetParent(holder, false);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.identity;
+        foreach (Transform child in model.transform.Cast<Transform>().ToList())
+        {
+            if (!pieces.Contains(child.name)) { Object.DestroyImmediate(child.gameObject); continue; }
+            child.localPosition = Vector3.zero;
+            if (!keepRotation.Contains(child.name)) child.localRotation = Quaternion.identity;
+        }
+        foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        return holder.gameObject;
+    }
+
+    /// <summary>All top-level pieces of an FBX whose names start with <paramref name="prefix"/>.</summary>
+    private static string[] PiecesOf(string fbx, string prefix)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        return prefab ? prefab.transform.Cast<Transform>().Select(t => t.name).Where(n => n.StartsWith(prefix)).ToArray() : new string[0];
+    }
+
+    private static void HideRenderers(Transform t)
+    {
+        if (!t) return;
+        foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+    }
+
+    // ------------------------------------------------------------------ group 1: doors and cars (environment)
+
+    private static readonly float[] DoorwayX = { -5.4f, -1.4f, 2.6f, 6.6f };
+
+    /// <summary>Room doors, room numbers and both cars. Runs before the NavMesh bake.</summary>
+    private static void KitDoorsAndCars()
+    {
+        var rooms = root.Find("Rooms 1-4");
+        const string doors = KitArt + "MotelDoors/MotelDoors.fbx";
+        if (rooms && AssetDatabase.LoadAssetAtPath<GameObject>(doors))
+        {
+            for (int n = 1; n <= 4; n++)
+            {
+                var at = new Vector3(DoorwayX[n - 1], .12f, 8f);
+                bool broken = n == 4;
+                var placed = broken
+                    ? PlacePieces(doors, rooms, at, 180f, "Door 4 (model, damaged)",
+                        new[] { "BrokenDoor_Frame", "BrokenDoor_Leaf", "BrokenDoor_Splinters" }, "BrokenDoor_Leaf")
+                    : PlacePieces(doors, rooms, at, 180f, $"Door {n} (model)", new[] { "Door_Frame", "Door_Leaf" });
+                if (!placed) continue;
+                HideRenderers(rooms.Find(broken ? "Door 4 (damaged)" : $"Door {n}"));
+                if (broken) HideRenderers(rooms.Find("Splintered frame"));
+                if (PlacePieces(doors, rooms, new Vector3(DoorwayX[n - 1], 2.52f, 8f), 180f, $"Room number {n} (model)", new[] { $"RoomNumber_{n}" }))
+                    HideRenderers(rooms.Find($"Room number {n}"));
+            }
+        }
+
+        var parking = root.Find("Parking");
+        if (!parking) return;
+        foreach (var (grey, fbx, prefix, at) in new[]
+                 {
+                     ("Sedan (dusty, cash guest)", KitArt + "Sedan/Sedan.fbx", "Sedan_", new Vector3(6f, 0, -4.5f)),
+                     ("Pickup", KitArt + "Pickup/Pickup.fbx", "Pickup_", new Vector3(9f, 0, 3f)),
+                 })
+        {
+            var pieces = PiecesOf(fbx, prefix);
+            if (pieces.Length == 0) continue;
+            if (PlacePieces(fbx, parking, at, 0f, grey + " (model)", pieces))
+                HideRenderers(parking.Find(grey)); // colliders stay: cover and overhearing
+        }
+    }
+
+    // ------------------------------------------------------------------ group 1: clue items (after Clues())
+
+    /// <summary>Guest log, receipt book, camera recorder and the loose nails by room 4.</summary>
+    private static void KitClues(Transform clues)
+    {
+        if (!clues) return;
+        const string office = KitArt + "OfficeClues/OfficeClues.fbx";
+        // Reader's side is +Z at yaw 0: desk items face the traveller in line (south), the recorder faces into the room (east).
+        foreach (var (grey, piece, at, yaw) in new[]
+                 {
+                     ("Guest log", "GuestLog", new Vector3(-9.3f, 1.10f, -6.15f), 180f),
+                     ("Receipt book", "ReceiptBook", new Vector3(-7.9f, 1.10f, -6.3f), 180f),
+                     ("Camera recorder", "CameraRecorder", new Vector3(-11f, 1.00f, -7.9f), 90f),
+                 })
+        {
+            var g = clues.Find(grey);
+            if (g && PlacePieces(office, g.parent, at, yaw, grey + " (model)", new[] { piece }))
+                HideRenderers(g); // the grey box keeps the inspect component
+        }
+
+        const string nails = KitArt + "LooseNails/LooseNails.fbx";
+        var loose = clues.Find("Loose nails by room 4");
+        if (loose && AssetDatabase.LoadAssetAtPath<GameObject>(nails))
+        {
+            for (int i = 0; i < 6; i++)
+                PlacePieces(nails, loose, new Vector3(5.7f + i * .23f, .12f, 7.15f + (i % 3) * .12f), i * 61f,
+                    $"Loose nail {i + 1} (model)", new[] { $"LooseNail_{i + 1}" });
+            foreach (Transform t in loose)
+                if (t.name == "Loose nail") HideRenderers(t);
+        }
+    }
+}
