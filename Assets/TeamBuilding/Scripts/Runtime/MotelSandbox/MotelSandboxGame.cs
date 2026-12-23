@@ -501,7 +501,7 @@ namespace MotelSandbox
             }
 
             // Mae drags the plank walkway off the pit just before the crate gets there.
-            pitClutter ??= FindObjectsByType<MotelPitWalkway>(FindObjectsSortMode.None);
+            pitClutter ??= FindObjectsByType<MotelPitWalkway>();
             if (pitClutter.Length > 0 && !pitClutter[0].Cleared && (1f - crate.Progress) * crate.Length < 2.2f)
             {
                 foreach (var w in pitClutter) w.Clear();

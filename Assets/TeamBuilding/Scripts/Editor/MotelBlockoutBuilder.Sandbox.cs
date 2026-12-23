@@ -310,7 +310,7 @@ public static partial class MotelBlockoutBuilder
         var aside = c + new Vector3(-.7f, .01f, -2.2f);
         var plank = pit.Find("Plank across the pit");
         GameObject walkway = plank ? plank.gameObject : null;
-        var modelWalkway = PlaceChild(PlanksFbx, "WoodPlanks_Walkway", pit, c + new Vector3(0, .01f, .3f), WalkwayYaw, false);
+        var modelWalkway = PlaceChild(PlanksFbx, "WoodPlanks_Walkway", pit, c + new Vector3(0, .03f, .3f), WalkwayYaw, false);
         if (modelWalkway)
         {
             if (plank) Object.DestroyImmediate(plank.gameObject);
@@ -323,9 +323,9 @@ public static partial class MotelBlockoutBuilder
             w.asidePosition = aside;
             w.asideEuler = new Vector3(0, WalkwayYaw, 0);
         }
-        PlaceChild(PlanksFbx, "WoodPlanks_Stack", pit, c + new Vector3(-3.1f, 0, -1.6f), 80f, true);
+        PlaceChild(PlanksFbx, "WoodPlanks_Stack", pit, c + new Vector3(-4.25f, 0, -2.58f), 80f, true);
         // Keep the north-north-east side clear: the crate comes in from there.
-        PlaceChild(PlanksFbx, "WoodPlanks_Snapped", pit, c + new Vector3(-1.0f, 0, -3.15f), 35f, false);
+        PlaceChild(PlanksFbx, "WoodPlanks_Snapped", pit, c + new Vector3(-2.88f, 0, -2.97f), 35f, false);
 
         var dirt = pit.Find("Dirt pile");
         if (PlaceChild(DirtFbx, "DirtPiles_Large", pit, c + new Vector3(-2.75f, 0, .5f), DirtYaw, true) && dirt)
@@ -339,46 +339,53 @@ public static partial class MotelBlockoutBuilder
     // picture: dirt + shovel north-west, wheelbarrow west, barrier south-west, toolbox + thermos south, bucket
     // south-east, bags + mixer east, work light north-east, hose north. North-north-east stays clear for the crate.
     private const string ArtFolder = "Assets/TeamBuilding/Art/";
-    private const float PitYaw = 0f;      // Pit_Pipe should end up on the south wall
-    private static readonly Vector3 LadderAsideEuler = new(90f, 90f, 0f); // lying flat beside the pit after Mae pulls it out
+    private const float PitYaw = 180f;      // Pit_Pipe should end up on the south wall
+    private static readonly Vector3 LadderAsideEuler = new(104f, 180f, 0f); // lying flat beside the pit after Mae pulls it out
 
     private static void MaePitSet(Transform pit, Vector3 c)
     {
         // The pit itself: hole lining, burst pipe on the south wall, puddle. The grey floor and the pipe through the
         // middle (which the crate landed on) stop drawing.
         if (PlaceChild(ArtFolder + "Pit/Pit.fbx", null, pit, c, PitYaw, false, centre: false)) // pivot is the hole's centre
+        {
             foreach (var name in new[] { "Pit floor", "Water pipe" })
                 if (pit.Find(name)) pit.Find(name).GetComponent<Renderer>().enabled = false;
+            // Back the crack between the southeast slabs where it extends inside the asphalt cutout.
+            Box("Rim backing", pit, c + new Vector3(.98f, -.08f, -.98f), new Vector3(.14f, .08f, .14f), "PitFloor", collider: false);
+        }
 
         var shovel = pit.Find("Shovel");
-        if (PlaceChild(ArtFolder + "Shovel/Shovel.fbx", null, pit, c + new Vector3(-2.55f, -.15f, .75f), 20f, false) && shovel)
+        if (PlaceChild(ArtFolder + "Shovel/Shovel.fbx", null, pit, c + new Vector3(-2.4f, .04f, .3f), 200f, false) && shovel)
             Object.DestroyImmediate(shovel.gameObject);
-        PlaceChild(ArtFolder + "Wheelbarrow/Wheelbarrow.fbx", null, pit, c + new Vector3(-3.3f, 0, -1.1f), 0f, true);
-        PlaceChild(ArtFolder + "Barrier/Barrier.fbx", null, pit, c + new Vector3(-1.7f, 0, -1.9f), 15f, true);
-        PlaceChild(ArtFolder + "Toolbox/Toolbox.fbx", null, pit, c + new Vector3(-.9f, 0, -3.0f), 0f, true);
-        PlaceChild(ArtFolder + "Bucket/Bucket.fbx", null, pit, c + new Vector3(1.15f, 0, -1.55f), 0f, true);
-        PlaceChild(ArtFolder + "GardenHose/GardenHose.fbx", null, pit, c + new Vector3(-1.1f, 0, 1.9f), 0f, false);
+        PlaceChild(ArtFolder + "Wheelbarrow/Wheelbarrow.fbx", null, pit, c + new Vector3(-3.12f, 0, -1.18f), 180f, true);
+        PlaceChild(ArtFolder + "Barrier/Barrier.fbx", null, pit, c + new Vector3(-1.25f, 0, -3f), 180f, true);
+        PlaceChild(ArtFolder + "Toolbox/Toolbox.fbx", null, pit, c + new Vector3(.05f, 0, -3.68f), 180f, true);
+        PlaceChild(ArtFolder + "Bucket/Bucket.fbx", null, pit, c + new Vector3(1.37f, 0, -1.49f), 180f, true);
+        PlaceChild(ArtFolder + "GardenHose/GardenHose.fbx", null, pit, c + new Vector3(-.95f, 0, 2.78f), 180f, false);
         // Lamp faces -Y in Blender: turn it to look at the pit from the north-east.
-        var light = PlaceChild(ArtFolder + "WorkLight/WorkLight.fbx", null, pit, c + new Vector3(2.4f, 0, 1.7f), 225f, true);
+        var light = PlaceChild(ArtFolder + "WorkLight/WorkLight.fbx", null, pit, c + new Vector3(2.57f, 0, 1.92f), 230f, true);
         if (light)
         {
+            var lens = light.GetComponentsInChildren<Renderer>().FirstOrDefault(r => r.name == "WorkLight_Lens");
+            var glow = AssetDatabase.LoadAssetAtPath<Material>(ArtFolder + "WorkLight/WorkLight_Lens.mat");
+            if (lens && glow) lens.sharedMaterial = glow;
             var spot = new GameObject("Work light beam").AddComponent<Light>();
             spot.type = LightType.Spot;
             spot.transform.SetParent(light.transform, false);
-            spot.transform.localPosition = Vector3.up * 1.65f;
+            spot.transform.position = lens ? lens.bounds.center + light.transform.forward * .09f : light.transform.position + Vector3.up * 1.65f;
             spot.transform.LookAt(c + Vector3.down * .5f);
             spot.range = 8f;
             spot.spotAngle = 70f;
-            spot.intensity = 3f;
+            spot.intensity = 16f;
             spot.color = new Color(1f, .9f, .72f);
             spot.shadows = LightShadows.Soft;
         }
         // Ladder down the north wall; Mae pulls it out with the walkway before the crate drops.
-        var ladder = PlaceChild(ArtFolder + "Ladder/Ladder.fbx", null, pit, c + new Vector3(.15f, -.95f, .55f), 0f, false);
+        var ladder = PlaceChild(ArtFolder + "Ladder/Ladder.fbx", null, pit, c + new Vector3(-.4f, -.95f, .51f), 180f, false, centre: false);
         if (ladder)
         {
             var w = ladder.AddComponent<MotelPitWalkway>();
-            w.asidePosition = c + new Vector3(1.9f, .03f, -.4f);
+            w.asidePosition = c + new Vector3(1.94f, .043f, 1.13f);
             w.asideEuler = LadderAsideEuler;
         }
     }
@@ -439,7 +446,8 @@ public static partial class MotelBlockoutBuilder
         {
             var ph = placeholders[i];
             var basePos = new Vector3(ph.position.x, 0, ph.position.z);
-            if (i == 0) basePos.z -= .2f; // Clear the shovel at the southwest corner.
+            if (i == 0) basePos += new Vector3(-.19f, 0, -.51f); // Clear the wheelbarrow.
+            if (i == 1) basePos.z -= 2.32f; // Keep Mae's path between the bucket and toolbox open.
             if (i == 2) basePos.z += .2f; // Keep the fallen cone clear of the dirt pile.
             ph.GetComponent<Renderer>().enabled = false;
             Object.DestroyImmediate(ph.GetComponent<Collider>());

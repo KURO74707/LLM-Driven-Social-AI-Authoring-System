@@ -65,7 +65,8 @@ namespace MotelSandbox
         /// <summary>A small dark stain under the crate, and a trail of them as it moves.</summary>
         private void Drip()
         {
-            if (!stainMaterial) return;
+            // Leave the rim clear of floating stains, including their random offset and size.
+            if (!stainMaterial || Mathf.Max(Mathf.Abs(transform.position.x - pit.x), Mathf.Abs(transform.position.z - pit.z)) < 1.7f) return;
             var here = new Vector3(transform.position.x, .012f, transform.position.z);
             if (stained && Vector3.Distance(here, lastStain) < stainEvery) return;
             stained = true;

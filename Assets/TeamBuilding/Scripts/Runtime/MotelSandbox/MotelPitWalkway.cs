@@ -32,7 +32,16 @@ namespace MotelSandbox
             if (startedAt < 0) return;
             float t = Mathf.Clamp01((Time.time - startedAt) / slideSeconds);
             float e = t * t * (3f - 2f * t);
-            transform.SetPositionAndRotation(Vector3.Lerp(fromPos, asidePosition, e),
+            // Lift the ladder clear of the rim before sliding it across the ground.
+            var position = Vector3.Lerp(fromPos, asidePosition, e);
+            float arc = Mathf.Sin(t * Mathf.PI);
+            if (fromPos.y < 0)
+            {
+                position.y = Mathf.SmoothStep(fromPos.y, asidePosition.y, t * 3f);
+                position.z -= .28f * arc; // Swing south of the approaching crate.
+            }
+            position.y += .08f * arc;
+            transform.SetPositionAndRotation(position,
                 Quaternion.Slerp(fromRot, Quaternion.Euler(asideEuler), e));
             if (t >= 1f) startedAt = -1;
         }
