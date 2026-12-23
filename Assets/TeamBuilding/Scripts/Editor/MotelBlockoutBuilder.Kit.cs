@@ -32,11 +32,12 @@ public static partial class MotelBlockoutBuilder
         model.transform.SetParent(holder, false);
         model.transform.localPosition = Vector3.zero;
         model.transform.localRotation = Quaternion.identity;
+        var anchor = prefab.transform.Find(pieces.First(p => prefab.transform.Find(p))).localPosition;
         foreach (Transform child in model.transform.Cast<Transform>().ToList())
         {
             if (!pieces.Contains(child.name)) { Object.DestroyImmediate(child.gameObject); continue; }
             // Leaves and the pickup tailgate pivot at their hinges. Preserve offsets within each assembly.
-            child.localPosition -= prefab.transform.Find(pieces[0]).localPosition;
+            child.localPosition -= anchor;
             if (!keepRotation.Contains(child.name)) child.localRotation = Quaternion.identity;
         }
         foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
