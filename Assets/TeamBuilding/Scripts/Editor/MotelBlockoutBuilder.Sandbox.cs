@@ -292,6 +292,8 @@ public static partial class MotelBlockoutBuilder
         {
             var ph = placeholders[i];
             var basePos = new Vector3(ph.position.x, 0, ph.position.z);
+            if (i == 0) basePos.z -= .2f; // Clear the shovel at the southwest corner.
+            if (i == 2) basePos.z += .2f; // Keep the fallen cone clear of the dirt pile.
             ph.GetComponent<Renderer>().enabled = false;
             Object.DestroyImmediate(ph.GetComponent<Collider>());
             var holder = new GameObject($"Cone (model {i + 1})").transform;
@@ -309,6 +311,10 @@ public static partial class MotelBlockoutBuilder
             var col = holder.gameObject.AddComponent<BoxCollider>();
             col.center = Vector3.up * b.size.y * .5f;
             col.size = b.size;
+            // The default 0.75 m step height otherwise lets Mae walk over these cones.
+            var modifier = holder.gameObject.AddComponent<NavMeshModifier>();
+            modifier.overrideArea = true;
+            modifier.area = NavMesh.GetAreaFromName("Not Walkable");
         }
     }
 
