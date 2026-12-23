@@ -44,6 +44,7 @@ public static partial class MotelBlockoutBuilder
                 Object.DestroyImmediate(t.gameObject);
 
         ConeModels(root.Find("Pipe pit"));
+        PitPropModels(root.Find("Pipe pit"), pitCentre);
         GroupModel(root.Find("Pipe pit/Concrete bags"), pitCentre + new Vector3(2.4f, 0, -1.3f), BagsFbx, BagsYaw, "Concrete bags (model)");
 
         // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
@@ -284,6 +285,79 @@ public static partial class MotelBlockoutBuilder
         modifier.overrideArea = true;
         modifier.area = NavMesh.GetAreaFromName("Not Walkable");
         return holder;
+    }
+
+    // The Blender wood planks and dirt piles (Dec 23): E:\USC\00_SideProject\models\wood-planks and \dirt-piles.
+    private const string PlanksFbx = "Assets/TeamBuilding/Art/WoodPlanks/WoodPlanks.fbx";
+    private const string DirtFbx = "Assets/TeamBuilding/Art/DirtPiles/DirtPiles.fbx";
+    // Turn these if a piece comes in sideways (walkway should run along x, across the pit).
+    private const float WalkwayYaw = 0f;
+    private const float DirtYaw = 15f;
+
+    /// <summary>
+    /// The walkway across the pit (placeholder plank or the Blender one) that Mae drags aside before the drop,
+    /// plus the Blender dirt piles and spare boards when they're imported.
+    /// </summary>
+    private static void PitPropModels(Transform pit, Vector3 c)
+    {
+        if (!pit) return;
+        // Where Mae drags the walkway: flat on the ground south of the pit, beyond the cones.
+        var aside = c + new Vector3(-.2f, .01f, -2.2f);
+        var plank = pit.Find("Plank across the pit");
+        GameObject walkway = plank ? plank.gameObject : null;
+        var modelWalkway = PlaceChild(PlanksFbx, "WoodPlanks_Walkway", pit, c + new Vector3(0, .01f, .3f), WalkwayYaw, false);
+        if (modelWalkway)
+        {
+            if (plank) Object.DestroyImmediate(plank.gameObject);
+            walkway = modelWalkway;
+            aside.y = 0;
+        }
+        if (walkway)
+        {
+            var w = walkway.AddComponent<MotelPitWalkway>();
+            w.asidePosition = aside;
+            w.asideYaw = WalkwayYaw;
+        }
+        PlaceChild(PlanksFbx, "WoodPlanks_Stack", pit, c + new Vector3(-3.1f, 0, -1.6f), 80f, true);
+        // Keep the north-north-east side clear: the crate comes in from there.
+        PlaceChild(PlanksFbx, "WoodPlanks_Snapped", pit, c + new Vector3(-1.0f, 0, -3.0f), 35f, false);
+
+        var dirt = pit.Find("Dirt pile");
+        if (PlaceChild(DirtFbx, "DirtPiles_Large", pit, c + new Vector3(-2.3f, 0, .4f), DirtYaw, true) && dirt)
+            Object.DestroyImmediate(dirt.gameObject);
+        PlaceChild(DirtFbx, "DirtPiles_Small", pit, c + new Vector3(-3.2f, 0, 1.6f), -20f, true);
+    }
+
+    /// <summary>
+    /// Place one named top-level piece of an imported FBX on the ground at <paramref name="at"/> (pivots are on the
+    /// floor). With <paramref name="solid"/> it gets a box collider the NavMesh treats as not walkable.
+    /// Returns null when the FBX or the piece isn't there.
+    /// </summary>
+    private static GameObject PlaceChild(string fbx, string piece, Transform parent, Vector3 at, float yaw, bool solid)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        if (!prefab || !prefab.transform.Find(piece)) return null;
+        var holder = new GameObject(piece.Replace('_', ' ')).transform;
+        holder.SetParent(parent, false);
+        holder.position = new Vector3(at.x, at.y, at.z);
+        holder.rotation = Quaternion.Euler(0, yaw, 0);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        model.transform.SetParent(holder, false);
+        foreach (Transform child in model.transform.Cast<Transform>().ToList())
+            if (child.name != piece) Object.DestroyImmediate(child.gameObject);
+        foreach (var col in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+        var b = LocalBounds(holder, model);
+        model.transform.localPosition -= new Vector3(b.center.x, 0, b.center.z); // keep the floor pivot's height
+        if (solid)
+        {
+            var box = holder.gameObject.AddComponent<BoxCollider>();
+            box.center = new Vector3(0, Mathf.Max(b.max.y, .05f) * .5f, 0);
+            box.size = new Vector3(b.size.x, Mathf.Max(b.max.y, .05f), b.size.z);
+            var modifier = holder.gameObject.AddComponent<NavMeshModifier>();
+            modifier.overrideArea = true;
+            modifier.area = NavMesh.GetAreaFromName("Not Walkable");
+        }
+        return holder.gameObject;
     }
 
     // The Blender traffic cones (Dec 23): files from E:\USC\00_SideProject\models\traffic-cones.
