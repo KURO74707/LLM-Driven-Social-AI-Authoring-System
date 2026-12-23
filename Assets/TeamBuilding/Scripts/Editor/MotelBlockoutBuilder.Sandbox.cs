@@ -43,6 +43,11 @@ public static partial class MotelBlockoutBuilder
             if (t && t.name == "Cone" && Vector3.Distance(new Vector3(t.position.x, 0, t.position.z), pitCentre + new Vector3(1.4f, 0, 1.4f)) < .2f)
                 Object.DestroyImmediate(t.gameObject);
 
+        // Leave a clear lane for both ends of the walkway as it slides south.
+        foreach (Transform prop in root.Find("Pipe pit"))
+            if (prop.name == "Shovel" || (prop.name == "Cone" && prop.position.x < pitCentre.x && prop.position.z < pitCentre.z))
+                prop.position = new Vector3(pitCentre.x - 2.35f, prop.position.y, prop.position.z);
+
         ConeModels(root.Find("Pipe pit"));
         PitPropModels(root.Find("Pipe pit"), pitCentre);
         GroupModel(root.Find("Pipe pit/Concrete bags"), pitCentre + new Vector3(2.4f, 0, -1.3f), BagsFbx, BagsYaw, "Concrete bags (model)");
@@ -302,7 +307,7 @@ public static partial class MotelBlockoutBuilder
     {
         if (!pit) return;
         // Where Mae drags the walkway: flat on the ground south of the pit, beyond the cones.
-        var aside = c + new Vector3(-.2f, .01f, -2.2f);
+        var aside = c + new Vector3(-.7f, .01f, -2.2f);
         var plank = pit.Find("Plank across the pit");
         GameObject walkway = plank ? plank.gameObject : null;
         var modelWalkway = PlaceChild(PlanksFbx, "WoodPlanks_Walkway", pit, c + new Vector3(0, .01f, .3f), WalkwayYaw, false);
@@ -320,12 +325,12 @@ public static partial class MotelBlockoutBuilder
         }
         PlaceChild(PlanksFbx, "WoodPlanks_Stack", pit, c + new Vector3(-3.1f, 0, -1.6f), 80f, true);
         // Keep the north-north-east side clear: the crate comes in from there.
-        PlaceChild(PlanksFbx, "WoodPlanks_Snapped", pit, c + new Vector3(-1.0f, 0, -3.0f), 35f, false);
+        PlaceChild(PlanksFbx, "WoodPlanks_Snapped", pit, c + new Vector3(-1.0f, 0, -3.15f), 35f, false);
 
         var dirt = pit.Find("Dirt pile");
-        if (PlaceChild(DirtFbx, "DirtPiles_Large", pit, c + new Vector3(-2.3f, 0, .4f), DirtYaw, true) && dirt)
+        if (PlaceChild(DirtFbx, "DirtPiles_Large", pit, c + new Vector3(-2.75f, 0, .5f), DirtYaw, true) && dirt)
             Object.DestroyImmediate(dirt.gameObject);
-        PlaceChild(DirtFbx, "DirtPiles_Small", pit, c + new Vector3(-3.2f, 0, 1.6f), -20f, true);
+        PlaceChild(DirtFbx, "DirtPiles_Small", pit, c + new Vector3(-3.2f, 0, 2.3f), -20f, true);
     }
 
     /// <summary>
