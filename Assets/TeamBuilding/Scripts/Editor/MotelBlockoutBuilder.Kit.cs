@@ -17,7 +17,7 @@ public static partial class MotelBlockoutBuilder
 
     /// <summary>
     /// Place pieces of an FBX at <paramref name="at"/> / <paramref name="yaw"/> with their pivots on that point.
-    /// Each kept piece's local position is reset; its local rotation too unless listed in <paramref name="keepRotation"/>.
+    /// The first piece anchors the assembly. Local rotations reset unless listed in <paramref name="keepRotation"/>.
     /// Returns null when the FBX or none of the pieces is there.
     /// </summary>
     private static GameObject PlacePieces(string fbx, Transform parent, Vector3 at, float yaw, string name,
@@ -35,7 +35,8 @@ public static partial class MotelBlockoutBuilder
         foreach (Transform child in model.transform.Cast<Transform>().ToList())
         {
             if (!pieces.Contains(child.name)) { Object.DestroyImmediate(child.gameObject); continue; }
-            child.localPosition = Vector3.zero;
+            // Leaves and the pickup tailgate pivot at their hinges. Preserve offsets within each assembly.
+            child.localPosition -= prefab.transform.Find(pieces[0]).localPosition;
             if (!keepRotation.Contains(child.name)) child.localRotation = Quaternion.identity;
         }
         foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
