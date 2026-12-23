@@ -473,6 +473,37 @@ public static partial class MotelBlockoutBuilder
         }
     }
 
+    /// <summary>
+    /// Modular kit pieces (Dec 23, Emily: walls, ground, sidewalks and roads should be modular). Fills a grey
+    /// placeholder box with repeats of one module along its longest side: each module is placed at its own size,
+    /// spaced <paramref name="module"/> metres apart, stretched along that side only so the run ends flush, and the
+    /// placeholder keeps its collider (so doors, clues, the NavMesh and the crate route don't move) but stops drawing.
+    /// Returns the number of modules placed (0 = FBX or piece missing, placeholder left as it is).
+    /// </summary>
+    private static int TileModules(GameObject placeholder, string fbx, string piece, float module, float yaw = 0f)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        if (!placeholder || !prefab || (piece != null && !prefab.transform.Find(piece)) || module <= .01f) return 0;
+        var size = placeholder.transform.lossyScale;
+        bool alongX = size.x >= size.z;
+        float run = alongX ? size.x : size.z;
+        int count = Mathf.Max(1, Mathf.RoundToInt(run / module));
+        float step = run / count;
+        var axis = placeholder.transform.rotation * (alongX ? Vector3.right : Vector3.forward);
+        var floor = placeholder.transform.position - Vector3.up * size.y * .5f;
+        var holder = new GameObject(placeholder.name + " (modules)").transform;
+        holder.SetParent(placeholder.transform.parent, true);
+        for (int i = 0; i < count; i++)
+        {
+            var at = floor + axis * (-run * .5f + step * (i + .5f));
+            var m = PlaceChild(fbx, piece, holder, at, placeholder.transform.eulerAngles.y + yaw + (alongX ? 0 : 90), false);
+            if (!m) continue;
+            m.transform.localScale = new Vector3(step / module, 1, 1);
+        }
+        placeholder.GetComponent<Renderer>().enabled = false;
+        return count;
+    }
+
     private static Transform FindNamed(Transform parent, string part)
     {
         if (!parent) return null;
