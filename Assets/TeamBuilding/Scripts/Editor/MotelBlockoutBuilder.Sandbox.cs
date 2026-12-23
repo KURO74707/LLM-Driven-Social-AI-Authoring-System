@@ -321,7 +321,7 @@ public static partial class MotelBlockoutBuilder
         {
             var w = walkway.AddComponent<MotelPitWalkway>();
             w.asidePosition = aside;
-            w.asideYaw = WalkwayYaw;
+            w.asideEuler = new Vector3(0, WalkwayYaw, 0);
         }
         PlaceChild(PlanksFbx, "WoodPlanks_Stack", pit, c + new Vector3(-3.1f, 0, -1.6f), 80f, true);
         // Keep the north-north-east side clear: the crate comes in from there.
@@ -331,6 +331,56 @@ public static partial class MotelBlockoutBuilder
         if (PlaceChild(DirtFbx, "DirtPiles_Large", pit, c + new Vector3(-2.75f, 0, .5f), DirtYaw, true) && dirt)
             Object.DestroyImmediate(dirt.gameObject);
         PlaceChild(DirtFbx, "DirtPiles_Small", pit, c + new Vector3(-3.2f, 0, 2.3f), -20f, true);
+        MaePitSet(pit, c);
+    }
+
+    // Mae's pit set (Dec 23, Emily: "put them in unity like first picture", mae_pit_all_props.png).
+    // Files from E:\USC\00_SideProject\models\<prop>. Positions are pit-relative (x east, z north), matching the
+    // picture: dirt + shovel north-west, wheelbarrow west, barrier south-west, toolbox + thermos south, bucket
+    // south-east, bags + mixer east, work light north-east, hose north. North-north-east stays clear for the crate.
+    private const string ArtFolder = "Assets/TeamBuilding/Art/";
+    private const float PitYaw = 0f;      // Pit_Pipe should end up on the south wall
+    private static readonly Vector3 LadderAsideEuler = new(90f, 90f, 0f); // lying flat beside the pit after Mae pulls it out
+
+    private static void MaePitSet(Transform pit, Vector3 c)
+    {
+        // The pit itself: hole lining, burst pipe on the south wall, puddle. The grey floor and the pipe through the
+        // middle (which the crate landed on) stop drawing.
+        if (PlaceChild(ArtFolder + "Pit/Pit.fbx", null, pit, c, PitYaw, false, centre: false)) // pivot is the hole's centre
+            foreach (var name in new[] { "Pit floor", "Water pipe" })
+                if (pit.Find(name)) pit.Find(name).GetComponent<Renderer>().enabled = false;
+
+        var shovel = pit.Find("Shovel");
+        if (PlaceChild(ArtFolder + "Shovel/Shovel.fbx", null, pit, c + new Vector3(-2.55f, -.15f, .75f), 20f, false) && shovel)
+            Object.DestroyImmediate(shovel.gameObject);
+        PlaceChild(ArtFolder + "Wheelbarrow/Wheelbarrow.fbx", null, pit, c + new Vector3(-3.3f, 0, -1.1f), 0f, true);
+        PlaceChild(ArtFolder + "Barrier/Barrier.fbx", null, pit, c + new Vector3(-1.7f, 0, -1.9f), 15f, true);
+        PlaceChild(ArtFolder + "Toolbox/Toolbox.fbx", null, pit, c + new Vector3(-.9f, 0, -3.0f), 0f, true);
+        PlaceChild(ArtFolder + "Bucket/Bucket.fbx", null, pit, c + new Vector3(1.15f, 0, -1.55f), 0f, true);
+        PlaceChild(ArtFolder + "GardenHose/GardenHose.fbx", null, pit, c + new Vector3(-1.1f, 0, 1.9f), 0f, false);
+        // Lamp faces -Y in Blender: turn it to look at the pit from the north-east.
+        var light = PlaceChild(ArtFolder + "WorkLight/WorkLight.fbx", null, pit, c + new Vector3(2.4f, 0, 1.7f), 225f, true);
+        if (light)
+        {
+            var spot = new GameObject("Work light beam").AddComponent<Light>();
+            spot.type = LightType.Spot;
+            spot.transform.SetParent(light.transform, false);
+            spot.transform.localPosition = Vector3.up * 1.65f;
+            spot.transform.LookAt(c + Vector3.down * .5f);
+            spot.range = 8f;
+            spot.spotAngle = 70f;
+            spot.intensity = 3f;
+            spot.color = new Color(1f, .9f, .72f);
+            spot.shadows = LightShadows.Soft;
+        }
+        // Ladder down the north wall; Mae pulls it out with the walkway before the crate drops.
+        var ladder = PlaceChild(ArtFolder + "Ladder/Ladder.fbx", null, pit, c + new Vector3(.15f, -.95f, .55f), 0f, false);
+        if (ladder)
+        {
+            var w = ladder.AddComponent<MotelPitWalkway>();
+            w.asidePosition = c + new Vector3(1.9f, .03f, -.4f);
+            w.asideEuler = LadderAsideEuler;
+        }
     }
 
     /// <summary>
@@ -338,21 +388,22 @@ public static partial class MotelBlockoutBuilder
     /// floor). With <paramref name="solid"/> it gets a box collider the NavMesh treats as not walkable.
     /// Returns null when the FBX or the piece isn't there.
     /// </summary>
-    private static GameObject PlaceChild(string fbx, string piece, Transform parent, Vector3 at, float yaw, bool solid)
+    private static GameObject PlaceChild(string fbx, string piece, Transform parent, Vector3 at, float yaw, bool solid, bool centre = true)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
-        if (!prefab || !prefab.transform.Find(piece)) return null;
-        var holder = new GameObject(piece.Replace('_', ' ')).transform;
+        if (!prefab || (piece != null && !prefab.transform.Find(piece))) return null;
+        var holder = new GameObject((piece ?? prefab.name).Replace('_', ' ')).transform;
         holder.SetParent(parent, false);
         holder.position = new Vector3(at.x, at.y, at.z);
         holder.rotation = Quaternion.Euler(0, yaw, 0);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         model.transform.SetParent(holder, false);
-        foreach (Transform child in model.transform.Cast<Transform>().ToList())
-            if (child.name != piece) Object.DestroyImmediate(child.gameObject);
+        if (piece != null)
+            foreach (Transform child in model.transform.Cast<Transform>().ToList())
+                if (child.name != piece) Object.DestroyImmediate(child.gameObject);
         foreach (var col in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
         var b = LocalBounds(holder, model);
-        model.transform.localPosition -= new Vector3(b.center.x, 0, b.center.z); // keep the floor pivot's height
+        if (centre) model.transform.localPosition -= new Vector3(b.center.x, 0, b.center.z); // keep the floor pivot's height
         if (solid)
         {
             var box = holder.gameObject.AddComponent<BoxCollider>();

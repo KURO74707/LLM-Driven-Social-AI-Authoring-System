@@ -3,13 +3,14 @@ using UnityEngine;
 namespace MotelSandbox
 {
     /// <summary>
-    /// The plank walkway across Mae's pit (Dec 23). It lies where the crate drops in, so just before the crate gets
-    /// there Mae drags it aside to <see cref="asidePosition"/> (world space). Slides over <see cref="slideSeconds"/>.
+    /// Something in Mae's pit that must be out before the crate drops (Dec 23): the plank walkway and the ladder.
+    /// Just before the crate gets there Mae drags it to <see cref="asidePosition"/> / <see cref="asideEuler"/>
+    /// (world space) over <see cref="slideSeconds"/>.
     /// </summary>
     public sealed class MotelPitWalkway : MonoBehaviour
     {
         public Vector3 asidePosition;
-        public float asideYaw;
+        public Vector3 asideEuler;
         [Min(.1f)] public float slideSeconds = 1.4f;
 
         public bool Cleared { get; private set; }
@@ -32,7 +33,7 @@ namespace MotelSandbox
             float t = Mathf.Clamp01((Time.time - startedAt) / slideSeconds);
             float e = t * t * (3f - 2f * t);
             transform.SetPositionAndRotation(Vector3.Lerp(fromPos, asidePosition, e),
-                Quaternion.Slerp(fromRot, Quaternion.Euler(0, asideYaw, 0), e));
+                Quaternion.Slerp(fromRot, Quaternion.Euler(asideEuler), e));
             if (t >= 1f) startedAt = -1;
         }
     }

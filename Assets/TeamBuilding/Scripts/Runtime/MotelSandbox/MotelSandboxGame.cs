@@ -22,7 +22,7 @@ namespace MotelSandbox
         public LLMClient llm;
         public MotelPlayer player;
         public MotelCrate crate;
-        private MotelPitWalkway walkway;
+        private MotelPitWalkway[] pitClutter;
         public MotelDuskCycle evening;
         public List<MotelNpc> npcs = new();
         [Tooltip("Grey slab that rises in the pit while Mae pours.")]
@@ -501,13 +501,13 @@ namespace MotelSandbox
             }
 
             // Mae drags the plank walkway off the pit just before the crate gets there.
-            if (!walkway) walkway = FindAnyObjectByType<MotelPitWalkway>();
-            if (walkway && !walkway.Cleared && (1f - crate.Progress) * crate.Length < 2.2f)
+            pitClutter ??= FindObjectsByType<MotelPitWalkway>(FindObjectsSortMode.None);
+            if (pitClutter.Length > 0 && !pitClutter[0].Cleared && (1f - crate.Progress) * crate.Length < 2.2f)
             {
-                walkway.Clear();
-                State.Log("Mae pulled the plank off the pit");
+                foreach (var w in pitClutter) w.Clear();
+                State.Log("Mae cleared the pit");
                 var mae = Npc(MotelCast.Mae);
-                if (mae) Speak(mae, "Hold it! Let me get my plank out of the way.", false);
+                if (mae) Speak(mae, pitClutter.Length > 1 ? "Hold it! Let me get my plank and ladder out of there." : "Hold it! Let me get my plank out of the way.", false);
             }
 
             if (crate.Progress >= 1f)
