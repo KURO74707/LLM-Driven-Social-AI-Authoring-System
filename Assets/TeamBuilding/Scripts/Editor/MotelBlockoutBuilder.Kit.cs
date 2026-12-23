@@ -168,9 +168,18 @@ public static partial class MotelBlockoutBuilder
             holder.SetPositionAndRotation(at, Quaternion.Euler(0, (float?)e["yaw"] ?? 0f, 0));
             var go = Object.Instantiate(source.gameObject, holder, false);
             go.name = piece;
-            go.transform.localPosition = Vector3.zero;
+            // These layout entries use the assembly centre, not the individual hinge or roof pivot.
+            bool assembled = piece == "Shed_Door" || piece == "Shed_Roof" || piece == "IceMachine_Lid";
+            go.transform.localPosition = assembled ? source.localPosition : Vector3.zero;
             if (e["note"] == null) go.transform.localRotation = Quaternion.identity;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            // Keep the existing dusk-controlled points, just in front of the new lenses.
+            if (piece == "Porch_Light_Lens")
+            {
+                int room = System.Array.FindIndex(DoorwayX, x => Mathf.Abs(x - at.x) < 1f);
+                var point = root.Find($"Lights/Porch light {room + 1}");
+                if (point) point.position = go.GetComponent<Renderer>().bounds.center + Vector3.back * .15f;
+            }
             placed++;
         }
         return placed;

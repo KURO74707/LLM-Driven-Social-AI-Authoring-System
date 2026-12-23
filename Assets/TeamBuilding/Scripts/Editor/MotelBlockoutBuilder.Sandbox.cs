@@ -727,6 +727,7 @@ public static partial class MotelBlockoutBuilder
 
         var agent = go.AddComponent<NavMeshAgent>();
         agent.radius = .35f;
+        if (id == MotelCast.Juno) agent.avoidancePriority = 45; // Break ties with Mae beside the mixer.
         agent.height = 1.8f;
         agent.angularSpeed = 360f;
         agent.acceleration = 12f;
