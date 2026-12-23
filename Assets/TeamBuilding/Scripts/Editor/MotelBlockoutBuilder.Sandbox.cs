@@ -103,10 +103,20 @@ public static partial class MotelBlockoutBuilder
         go.transform.SetParent(parent, false);
         go.transform.position = CrateStart;
         go.transform.rotation = Quaternion.LookRotation(pitCentre - CrateStart);
-        Box("Crate box", go.transform, CrateStart + Vector3.up * .45f, new Vector3(1.2f, .9f, 1.3f), "Crate", go.transform.rotation, true, true);
+        var box = Box("Crate box", go.transform, CrateStart + Vector3.up * .45f, new Vector3(1.2f, .9f, 1.3f), "Crate", go.transform.rotation, true, true);
         var lid = Box("Lid", go.transform, CrateStart + Vector3.up * .93f, new Vector3(1.26f, .07f, 1.36f), "Wood", go.transform.rotation, false, false);
-        for (int i = -1; i <= 1; i += 2)
-            Box("Slat", go.transform, CrateStart + Vector3.up * .45f + go.transform.right * (i * .61f), new Vector3(.04f, .92f, 1.32f), "Wood", go.transform.rotation, false, false);
+        var model = WoodCrateModel(go.transform, out var modelLid, out float sideX);
+        if (model)
+        {
+            // Dec 23 (Emily approved the Blender crate): the model replaces the placeholder look. The grey box keeps
+            // its collider and occluder role but stops drawing; the model's own lid opens instead.
+            box.GetComponent<Renderer>().enabled = false;
+            Object.DestroyImmediate(lid);
+            lid = modelLid ? modelLid.gameObject : model;
+        }
+        else
+            for (int i = -1; i <= 1; i += 2)
+                Box("Slat", go.transform, CrateStart + Vector3.up * .45f + go.transform.right * (i * .61f), new Vector3(.04f, .92f, 1.32f), "Wood", go.transform.rotation, false, false);
 
         var otto = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         otto.name = "Otto";
@@ -125,7 +135,7 @@ public static partial class MotelBlockoutBuilder
         obstacle.carving = true;
         obstacle.carveOnlyStationary = true;
 
-        CrateDetails(go.transform);
+        CrateDetails(go.transform, model ? sideX : .63f, !model);
 
         var crate = go.AddComponent<MotelCrate>();
         crate.stainMaterial = Mats["Stain"];
@@ -141,7 +151,67 @@ public static partial class MotelBlockoutBuilder
     /// What the player can read off the crate without opening it (Dec 21, Emily): hurried, bent, mismatched nails;
     /// a fresh handwritten label "MAE - TOWER PARTS" in Rook's hand; flies over the lid.
     /// </summary>
-    private static void CrateDetails(Transform crate)
+    private static void CrateDetails(Transform crate, float sideX, bool placeholderNails)
+    {
+        if (placeholderNails) PlaceholderNails(crate);
+        CrateLabelAndFlies(crate, sideX);
+    }
+
+    // The Blender crate (Dec 23): Blender file, FBX and textures from E:\USC\00_SideProject\models\wood-crate.
+    private const string WoodCrateFbx = "Assets/TeamBuilding/Art/WoodCrate/WoodCrate.fbx";
+    // Turn the model if its boards face the wrong way after import.
+    private const float WoodCrateYaw = 0f;
+
+    /// <summary>
+    /// Place the imported crate model if it is in the project, scaled so its footprint matches the 1.2 x 1.3 m
+    /// placeholder and standing on the ground. Returns null (placeholder look) when the FBX isn't there.
+    /// </summary>
+    private static GameObject WoodCrateModel(Transform crate, out Transform lid, out float sideX)
+    {
+        lid = null;
+        sideX = .63f;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WoodCrateFbx);
+        if (!prefab) return null;
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        model.name = "Wood crate (model)";
+        model.transform.SetParent(crate, false);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.Euler(0, WoodCrateYaw, 0);
+        foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+
+        var b = LocalBounds(crate, model);
+        if (b.size.x > .01f && b.size.z > .01f)
+        {
+            float k = Mathf.Min(1.2f / b.size.x, 1.3f / b.size.z);
+            model.transform.localScale *= k;
+            b = LocalBounds(crate, model);
+        }
+        model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        sideX = b.extents.x + .005f;
+        foreach (var t in model.GetComponentsInChildren<Transform>())
+            if (t != model.transform && t.name.ToLowerInvariant().Contains("lid")) { lid = t; break; }
+        return model;
+    }
+
+    private static Bounds LocalBounds(Transform space, GameObject go)
+    {
+        var rs = go.GetComponentsInChildren<Renderer>();
+        var b = new Bounds(Vector3.zero, Vector3.zero);
+        bool first = true;
+        foreach (var r in rs)
+        {
+            var wb = r.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = wb.center + Vector3.Scale(wb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = space.InverseTransformPoint(corner);
+                if (first) { b = new Bounds(p, Vector3.zero); first = false; } else b.Encapsulate(p);
+            }
+        }
+        return b;
+    }
+
+    private static void PlaceholderNails(Transform crate)
     {
         var nails = new GameObject("Nails (hurried, mismatched)").transform;
         nails.SetParent(crate, false);
@@ -171,18 +241,22 @@ public static partial class MotelBlockoutBuilder
             head.GetComponent<Renderer>().sharedMaterial = Mats[rust ? "Rust" : "Metal"];
         }
 
+    }
+
+    private static void CrateLabelAndFlies(Transform crate, float sideX)
+    {
         // Label on the side the traveller first sees (local +x), slightly crooked.
         var label = GameObject.CreatePrimitive(PrimitiveType.Cube);
         label.name = "Label: MAE - TOWER PARTS";
         Object.DestroyImmediate(label.GetComponent<Collider>());
         label.transform.SetParent(crate, false);
-        label.transform.localPosition = new Vector3(.635f, .55f, .1f);
+        label.transform.localPosition = new Vector3(sideX + .005f, .55f, .1f);
         label.transform.localRotation = Quaternion.Euler(3, 0, 0);
         label.transform.localScale = new Vector3(.01f, .26f, .62f);
         label.GetComponent<Renderer>().sharedMaterial = Mats["Label"];
         var text = new GameObject("Handwriting").AddComponent<TextMesh>();
         text.transform.SetParent(crate, false);
-        text.transform.localPosition = new Vector3(.643f, .55f, .1f);
+        text.transform.localPosition = new Vector3(sideX + .013f, .55f, .1f);
         text.transform.localRotation = Quaternion.Euler(0, -90, -3);
         text.text = "MAE -\nTOWER PARTS";
         text.anchor = TextAnchor.MiddleCenter;
