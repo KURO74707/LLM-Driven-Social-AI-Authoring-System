@@ -80,6 +80,47 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void TwoPushersClearTheDoorButTheLotNeedsThree()
+        {
+            var t = new SandboxTuning();
+            float Avg(int pushers, float moved)
+            {
+                float sum = 0; int n = 0;
+                for (float x = 0; x < t.PushCycle * 4; x += .05f, n++) sum += SandboxRules.CrateSpeed(t, pushers, 0, x, moved);
+                return sum / n;
+            }
+            Assert.Greater(Avg(2, 0f), .05f, "two can shift it off the door");
+            Assert.AreEqual(0f, Avg(2, t.DoorClearDistance + .5f), .01f, "two only rock it on the lot");
+            Assert.Greater(Avg(3, t.DoorClearDistance + .5f), .3f, "three roll it across");
+        }
+
+        [Test]
+        public void HelpersTireAndAnnoyedHelpersWalkOff()
+        {
+            var s = new SandboxState();
+            var t = s.Tuning;
+            var mae = s.Mind(MotelCast.Mae);
+            mae.Will = 90;
+            Assert.AreEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind);
+            bool stopped = false;
+            for (float x = 0; x < t.HelperStamina + 1 && !stopped; x += .5f) stopped = SandboxRules.TickHelper(s, MotelCast.Mae, true, .5f);
+            Assert.IsTrue(stopped);
+            Assert.Less(mae.Will, t.HelpThreshold, "tired helper needs asking back");
+            Assert.AreNotEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind);
+            mae.Will = 90; // talked back in
+            Assert.AreEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind);
+            mae.AngerAt[MotelCast.Player] = t.HelpQuitAnger;
+            Assert.AreNotEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind, "annoyed with you: walks off");
+
+            var bram = s.Mind(MotelCast.Bram);
+            bram.Will = 90;
+            for (float x = 0; x <= t.HelperStamina; x += .5f) SandboxRules.TickHelper(s, MotelCast.Bram, true, .5f);
+            Assert.AreNotEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Bram).Kind, "Bram rests");
+            s.Now += t.BramRestSeconds + .1f;
+            Assert.AreEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Bram).Kind, "and goes back on his own");
+        }
+
+        [Test]
         public void CratePushesInBurstsAndOpensAfterSabotage()
         {
             var t = new SandboxTuning();

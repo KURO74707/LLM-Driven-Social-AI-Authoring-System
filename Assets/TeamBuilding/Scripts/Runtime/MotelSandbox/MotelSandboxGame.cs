@@ -443,7 +443,8 @@ namespace MotelSandbox
             if (Pushers != lastPushers) { lastPushers = Pushers; pushStartedAt = Time.time; }
             float pushTime = Time.time - pushStartedAt;
             bool shoving = SandboxRules.IsShoving(tuning, Pushers, pushTime);
-            crate.Speed = State.CrateOpen ? 0 : SandboxRules.CrateSpeed(tuning, Pushers, Saboteurs, pushTime);
+            crate.Speed = State.CrateOpen ? 0 : SandboxRules.CrateSpeed(tuning, Pushers, Saboteurs, pushTime, crate.Moved);
+            TireHelpers();
             State.CrateProgress = crate.Progress;
             CrateHints(shoving);
 

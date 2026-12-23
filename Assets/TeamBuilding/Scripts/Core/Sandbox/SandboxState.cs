@@ -32,6 +32,12 @@ namespace TeamBuilding.Social.Sandbox
         public float PushCycle = 4.5f;          // seconds per shove + catch-your-breath cycle
         public float DoorClearDistance = 1.4f;  // metres the crate must move before room 3's door is free
         public float SabotagePushBack = .15f;   // m/s backwards per saboteur
+        // Dec 23 (Emily): pushing is harder. Two can clear room 3's door, but the open lot needs three;
+        // and helpers don't stay for free: they tire, or walk off when they're annoyed with you.
+        public bool LotNeedsThree = true;       // past DoorClearDistance, two pushers only rock it like one
+        public float HelperStamina = 40f;       // seconds of pushing before a helper stops (Bram rests, others need asking back)
+        public float BramRestSeconds = 14f;     // Bram catches his breath, then goes back on his own
+        public float TiredWill = 45f;           // a tired helper's willingness drops to this (below HelpThreshold)
         public int CrateDamageToOpen = 3;       // sabotage hits before the crate splits open
         public int MemoryLines = 6;
     }
@@ -46,6 +52,8 @@ namespace TeamBuilding.Social.Sandbox
         public bool PlayerHasNumber;
         public readonly List<string> Memory = new(); // recent things they heard or saw, newest last
         public float LastShoveTime = -999f;
+        public float PushSeconds;                 // pushing since they last rested
+        public float RestUntil = -999f;           // not helping before this time (tired)
         public readonly List<string> Said = new();       // this NPC's own recent lines, newest last (to avoid repeats)
         public readonly List<string> WithPlayer = new(); // recent exchange with the traveller, newest last
 

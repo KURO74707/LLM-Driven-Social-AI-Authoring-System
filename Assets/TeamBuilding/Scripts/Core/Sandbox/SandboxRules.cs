@@ -235,7 +235,8 @@ namespace TeamBuilding.Social.Sandbox
             if (fight != null) return fight.Value;
 
             bool wantsHelp = npcId == MotelCast.Bram ? m.Will > 20 : m.Will >= t.HelpThreshold;
-            if (wantsHelp && !s.CrateInPit && m.Anger(MotelCast.Bram) < t.HelpQuitAnger) return new Intent(IntentKind.Help);
+            bool annoyed = m.Anger(MotelCast.Bram) >= t.HelpQuitAnger || (npcId != MotelCast.Bram && m.Anger(MotelCast.Player) >= t.HelpQuitAnger);
+            if (wantsHelp && !annoyed && s.Now >= m.RestUntil && !s.CrateInPit) return new Intent(IntentKind.Help);
             return new Intent(IntentKind.Routine);
         }
 
@@ -251,6 +252,33 @@ namespace TeamBuilding.Social.Sandbox
         }
 
         /// <summary>Crate speed toward the pit (negative = pushed back).</summary>
+        /// <summary>
+        /// Count a helper's pushing time. Returns true the moment they get tired and stop:
+        /// Bram rests and comes back on his own; anyone else loses the will and has to be talked back in.
+        /// </summary>
+        public static bool TickHelper(SandboxState s, string npcId, bool pushing, float dt)
+        {
+            var m = s.Mind(npcId);
+            if (m == null || !pushing) return false;
+            m.PushSeconds += dt;
+            if (m.PushSeconds < s.Tuning.HelperStamina) return false;
+            m.PushSeconds = 0;
+            if (npcId == MotelCast.Bram) m.RestUntil = s.Now + s.Tuning.BramRestSeconds;
+            else
+            {
+                m.Will = Math.Min(m.Will, s.Tuning.TiredWill);
+                m.Remember("You got tired of pushing that crate and stopped. You'd go back if someone asked you nicely.", s.Tuning.MemoryLines);
+            }
+            return true;
+        }
+
+        /// <summary>Crate speed, using the lot rule: once room 3's door is clear, two pushers only rock it.</summary>
+        public static float CrateSpeed(SandboxTuning t, int pushers, int saboteurs, float pushTime, float moved)
+        {
+            if (t.LotNeedsThree && pushers == 2 && moved >= t.DoorClearDistance) return CrateSpeed(t, 1, saboteurs, pushTime);
+            return CrateSpeed(t, pushers, saboteurs, pushTime);
+        }
+
         public static float CrateSpeed(SandboxTuning t, int pushers, int saboteurs, float pushTime = 0f)
         {
             float v = pushers >= 3 ? t.CratePushSpeedMore

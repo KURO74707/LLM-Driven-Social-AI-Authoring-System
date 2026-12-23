@@ -63,3 +63,8 @@ NPCs sometimes walk over on their own and say one line. Only one at a time, with
 | Juno | 20 to 45 s after you talk with Rook out of her earshot (whisper, text, or she was over 8 m away) | "So. What was Rook telling you?" |
 
 Each NPC also remembers the moment, so the LLM can follow up. Code: `MotelSandboxGame.Approach.cs`, `MotelNpc.Approach()`.
+
+## Harder crate (Dec 23)
+
+- **The lot needs three.** Two pushers can shift the crate off room 3's door (1.4 m), but after that two only rock it like one, so it goes nowhere. Bram says they need one more. Three roll it steadily to the pit. Tuning: `LotNeedsThree`.
+- **Helpers don't stay for free.** After 40 s of pushing (`HelperStamina`) a helper stops with a line. Bram rests 14 s and goes back by himself. Anyone else drops to Will 45 (below the 60 needed) and wanders off; talk them back in. A helper whose anger at you or at Bram reaches 55 walks off.
