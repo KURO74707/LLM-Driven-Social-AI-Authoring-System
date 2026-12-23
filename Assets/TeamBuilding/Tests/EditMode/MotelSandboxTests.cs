@@ -123,6 +123,16 @@ namespace TeamBuilding.Social.Tests
         }
 
         [Test]
+        public void RepeatedRepliesAreCaught()
+        {
+            var recent = new[] { "Otto went to town, if you must know.", "Ask Bram. That's his whole job." };
+            Assert.IsTrue(SandboxText.IsRepeat("(offline) Otto went to town, if you must know!", recent));
+            Assert.IsTrue(SandboxText.IsRepeat("Otto went into town, if you really must know.", recent));
+            Assert.IsFalse(SandboxText.IsRepeat("Otto? He left before you got here. Why?", recent));
+            Assert.IsFalse(SandboxText.IsRepeat("Fine.", new[] { "Fine, whatever." }));
+        }
+
+        [Test]
         public void CratePushesInBurstsAndOpensAfterSabotage()
         {
             var t = new SandboxTuning();

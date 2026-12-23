@@ -64,7 +64,7 @@ namespace TeamBuilding.Social.Sandbox
             var share = SandboxRules.Shareable(npcId, s).ToList();
             var hide = SandboxRules.Hidden(npcId, s).ToList();
             if (share.Count > 0) sb.AppendLine("You may admit this if asked well: " + string.Join(" ", share.Select(x => x.Truth)));
-            if (hide.Count > 0) sb.AppendLine("Hide this, deny or deflect, never invent details: " + string.Join(" ", hide.Select(x => x.Cover)));
+            if (hide.Count > 0) sb.AppendLine("Hide this, deny or deflect, never invent details: " + string.Join(" ", hide.Select(x => x.Cover)) + " Deflect in fresh words each time; never reuse a sentence you already said.");
             if (s.CrateOpen) sb.AppendLine("The crate has split open: Otto's body is inside it. Everyone knows now.");
             if (!string.IsNullOrWhiteSpace(s.Situation)) sb.AppendLine(s.Situation);
             if (m.Memory.Count > 0) sb.AppendLine("You recently heard: " + string.Join(" | ", m.Memory));
@@ -141,6 +141,8 @@ namespace TeamBuilding.Social.Sandbox
                     ? new[] { "If it gets that crate in before dark, fine.", "Mind the edge. Push straight.", "Good. Bram needs the help." }
                     : new[] { "Mind the boards. I pour at sundown.", "Cold night. Concrete hates cold.", "No water in the rooms till this pipe's sealed." },
             };
+            var fresh = lines.Where(l => !SandboxText.IsRepeat(l, m?.LastSaid(4))).ToArray();
+            if (fresh.Length > 0) lines = fresh;
             string line = lines[Pick(lines.Length)];
             if (rude) line = "Watch your mouth.";
             return new NpcVerdict

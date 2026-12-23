@@ -74,6 +74,35 @@ namespace TeamBuilding.Social.Sandbox
 
     public static class SandboxText
     {
+        /// <summary>
+        /// True if <paramref name="line"/> repeats one of <paramref name="recent"/>: same words after trimming
+        /// "(offline)", punctuation and case, or most of its words already in one recent line (Dec 23, Emily:
+        /// an NPC must not repeat a sentence within its last 4 replies).
+        /// </summary>
+        public static bool IsRepeat(string line, IEnumerable<string> recent, float overlap = .7f)
+        {
+            var a = Words(line);
+            if (a.Count == 0 || recent == null) return false;
+            foreach (var r in recent)
+            {
+                var b = Words(r);
+                if (b.Count == 0) continue;
+                if (a.SequenceEqual(b)) return true;
+                var sa = new HashSet<string>(a);
+                var sb = new HashSet<string>(b);
+                int shared = sa.Count(sb.Contains);
+                if (shared >= 3 && shared >= overlap * Math.Min(sa.Count, sb.Count)) return true;
+            }
+            return false;
+        }
+
+        private static List<string> Words(string text)
+        {
+            text = (text ?? "").Replace("(offline)", "").ToLowerInvariant();
+            var chars = text.Select(c => char.IsLetterOrDigit(c) || c == '\'' ? c : ' ').ToArray();
+            return new string(chars).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
+
         /// <summary>The first {...} block, so a stray sentence around the JSON doesn't break parsing.</summary>
         public static string ExtractJson(string text)
         {

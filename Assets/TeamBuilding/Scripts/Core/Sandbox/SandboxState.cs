@@ -72,6 +72,9 @@ namespace TeamBuilding.Social.Sandbox
             if (c.Id == MotelCast.Bram) AngerAt[MotelCast.Juno] = 10;
         }
 
+        /// <summary>This NPC's last few lines, newest last.</summary>
+        public IEnumerable<string> LastSaid(int count) => Said.Skip(Math.Max(0, Said.Count - count));
+
         /// <summary>Remember a line this NPC just said (keeps the last 6).</summary>
         public void Spoke(string line)
         {

@@ -72,3 +72,7 @@ Each NPC also remembers the moment, so the LLM can follow up. Code: `MotelSandbo
 ## Conversations hold the NPC (Dec 23)
 
 Opening the chat near someone makes them your conversation partner. They stay put while you type and while they think, then wait 10 s (`talkHoldSeconds`) after replying. Start typing again inside that window and they keep waiting; otherwise they go back to what they were doing. Walking more than 9 m away ends it. While the conversation lasts, your lines go to the same person even if they drift off-centre. Code: `MotelSandboxGame.Conversation.cs`.
+
+## No repeated lines (Dec 23)
+
+An NPC's reply may not repeat any of its own last 4 lines (`SandboxText.IsRepeat`: same words, or 70%+ of the words of a recent line, at least 3 shared). A repeat is sent back to the model once with the repeated line named; if the second try still repeats, the model's scores are kept and the words are swapped for an unused offline line. The offline lines skip recent ones too, and the hide-a-secret prompt asks for fresh deflections.

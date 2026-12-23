@@ -193,23 +193,49 @@ namespace MotelSandbox
             thinking[to.npcId] = Time.time;
             var channel = whisper ? Channel.Whisper : Channel.Aloud;
             string id = to.npcId;
-            Ask(new Job
+            Job job = null;
+            job = new Job
             {
                 Label = $"{MotelCast.NameOf(id)} replies",
                 Priority = 2,
                 System = SandboxPrompts.NpcSystem(State, id, to.Doing, Topic(id)),
                 User = SandboxPrompts.PlayerLine(text, channel, hearers.Select(h => h.npcId)),
                 Schema = SandboxPrompts.NpcSchema(),
-                Ok = json => Answer(id, NpcVerdict.Parse(json), channel),
+                Ok = json => Answer(id, NpcVerdict.Parse(json), channel, job),
                 Fail = () => Answer(id, SandboxFallback.Reply(State, id, text), channel),
-            });
+            };
+            Ask(job);
         }
 
-        private void Answer(string id, NpcVerdict v, Channel channel)
+        /// <summary>How many of an NPC's own last lines a reply may not repeat (Dec 23, Emily: 3 or 4 rounds).</summary>
+        private const int NoRepeatWindow = 4;
+
+        private void Answer(string id, NpcVerdict v, Channel channel, Job retry = null)
         {
+            var mind = State.Mind(id);
+            if (v != null && SandboxText.IsRepeat(v.Reply, mind.LastSaid(NoRepeatWindow)))
+            {
+                if (retry != null)
+                {
+                    // Ask once more, naming the line it repeated.
+                    Ask(new Job
+                    {
+                        Label = retry.Label + " (rephrase)",
+                        Priority = retry.Priority,
+                        System = retry.System + $"\nYour first answer was \"{v.Reply}\", which repeats something you already said. " +
+                                 "Say something different this time: a new detail, a question back, a dodge in new words, or change the subject.",
+                        User = retry.User,
+                        Schema = retry.Schema,
+                        Ok = json => Answer(id, NpcVerdict.Parse(json), channel),
+                        Fail = retry.Fail,
+                    });
+                    return;
+                }
+                // Still repeating: keep the model's scores, swap the words for a fresh offline line.
+                v.Reply = SandboxFallback.Reply(State, id, "").Reply.Replace("(offline) ", "");
+            }
             thinking.Remove(id);
             var outcome = SandboxRules.ApplyPlayerTurn(State, id, v, channel);
-            var mind = State.Mind(id);
             mind.TalkedWithPlayer(MotelCast.NameOf(id), outcome.Reply);
             mind.Spoke(outcome.Reply);
             var npc = Npc(id);
@@ -257,16 +283,18 @@ namespace MotelSandbox
             var npc = Npc(id);
             if (npc) AddBubble(npc.transform, MotelCast.NameOf(id), "(checks phone)", Audibility.Clear, false, action: true);
             thinking[id] = Time.time;
-            Ask(new Job
+            Job job = null;
+            job = new Job
             {
                 Label = $"{MotelCast.NameOf(id)} texts back",
                 Priority = 1,
                 System = SandboxPrompts.NpcSystem(State, id, npc ? npc.Doing : "around the motel", Topic(id)),
                 User = SandboxPrompts.PlayerLine(text, Channel.Text, null),
                 Schema = SandboxPrompts.NpcSchema(),
-                Ok = json => Answer(id, NpcVerdict.Parse(json), Channel.Text),
+                Ok = json => Answer(id, NpcVerdict.Parse(json), Channel.Text, job),
                 Fail = () => Answer(id, SandboxFallback.Reply(State, id, text), Channel.Text),
-            });
+            };
+            Ask(job);
         }
 
         // ------------------------------------------------------------------ NPC-to-NPC talk
