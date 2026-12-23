@@ -195,6 +195,44 @@ public static partial class MotelBlockoutBuilder
         return model;
     }
 
+    // The Blender vending machine (Dec 23): files from E:\USC\00_SideProject\models\vending-machine.
+    private const string VendingFbx = "Assets/TeamBuilding/Art/VendingMachine/VendingMachine.fbx";
+    // Turn the model if its front doesn't face the alcove opening (+x) after import.
+    private const float VendingYaw = 0f;
+
+    /// <summary>
+    /// Replace a grey placeholder box's look with an imported model, if the FBX is in the project: the model is
+    /// fitted to the box's size (uniform scale, standing on the box's floor, centred on it) and the box keeps its
+    /// collider and occluder role but stops drawing. Returns null and leaves the placeholder when there's no FBX.
+    /// </summary>
+    private static GameObject SwapInModel(GameObject placeholder, string fbxPath, float yaw)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (!prefab) return null;
+        // An empty holder with the placeholder's position/rotation but no scale, so the model isn't stretched.
+        var holder = new GameObject(placeholder.name + " (model)").transform;
+        holder.SetParent(placeholder.transform.parent, false);
+        holder.position = placeholder.transform.position;
+        holder.rotation = placeholder.transform.rotation;
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        model.transform.SetParent(holder, false);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+        foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+
+        var size = placeholder.transform.lossyScale;
+        var b = LocalBounds(holder, model);
+        if (b.size.x > .01f && b.size.y > .01f && b.size.z > .01f)
+        {
+            float k = Mathf.Min(size.x / b.size.x, size.y / b.size.y, size.z / b.size.z);
+            model.transform.localScale *= k;
+            b = LocalBounds(holder, model);
+        }
+        model.transform.localPosition -= new Vector3(b.center.x, b.min.y + size.y * .5f, b.center.z);
+        placeholder.GetComponent<Renderer>().enabled = false;
+        return model;
+    }
+
     private static Bounds LocalBounds(Transform space, GameObject go)
     {
         var rs = go.GetComponentsInChildren<Renderer>();

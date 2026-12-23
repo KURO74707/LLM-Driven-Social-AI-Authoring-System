@@ -227,7 +227,9 @@ public static partial class MotelBlockoutBuilder
         Wall("South side", a, new Vector3(-10.7f, 1.4f, .15f), new Vector3(2.6f, 2.8f, .3f));
         Box("Alcove roof", a, new Vector3(-10.7f, 2.95f, 2.5f), new Vector3(2.9f, .2f, 5.2f), "Roof", collider: false);
         Box("Ice machine", a, new Vector3(-11.15f, .8f, 1.3f), new Vector3(1.1f, 1.6f, 1.2f), "Machine", occluder: true);
-        Box("Vending machine", a, new Vector3(-11.2f, .95f, 3.7f), new Vector3(1f, 1.9f, 1.2f), "Vending", occluder: true);
+        var vending = Box("Vending machine", a, new Vector3(-11.2f, .95f, 3.7f), new Vector3(1f, 1.9f, 1.2f), "Vending", occluder: true);
+        // Dec 23 (Emily approved the Blender vending machine): front faces +x, into the alcove opening.
+        SwapInModel(vending, VendingFbx, VendingYaw);
     }
 
     private static void Pit()
