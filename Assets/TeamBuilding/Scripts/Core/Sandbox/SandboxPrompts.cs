@@ -59,6 +59,7 @@ namespace TeamBuilding.Social.Sandbox
             sb.AppendLine($"You are persuaded by: {c.Persuade}. You are angered by: {c.Buttons}.");
             sb.AppendLine($"Right now you are {doingNow}.");
             sb.AppendLine($"Trust in the traveller: {m.Trust:0}/100. Willingness to help push the crate: {m.Will:0}/100.");
+            if (m.Tired) sb.AppendLine("You stopped pushing the crate because you got tired, not because you refuse. If the traveller asks you nicely to come back, grumble but agree: help_change +6 to +10. Only rudeness lowers it.");
             sb.AppendLine("Anger: " + string.Join(", ", m.AngerAt.Where(kv => kv.Value >= 10).Select(kv => $"{MotelCast.NameOf(kv.Key)} {kv.Value:0}")).DefaultIfBlank("nobody"));
             var share = SandboxRules.Shareable(npcId, s).ToList();
             var hide = SandboxRules.Hidden(npcId, s).ToList();

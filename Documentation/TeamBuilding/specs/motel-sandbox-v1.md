@@ -67,4 +67,4 @@ Each NPC also remembers the moment, so the LLM can follow up. Code: `MotelSandbo
 ## Harder crate (Dec 23)
 
 - **The lot needs three.** Two pushers can shift the crate off room 3's door (1.4 m), but after that two only rock it like one, so it goes nowhere. Bram says they need one more. Three roll it steadily to the pit. Tuning: `LotNeedsThree`.
-- **Helpers don't stay for free.** After 40 s of pushing (`HelperStamina`) a helper stops with a line. Bram rests 14 s and goes back by himself. Anyone else drops to Will 45 (below the 60 needed) and wanders off; talk them back in. A helper whose anger at you or at Bram reaches 55 walks off.
+- **Helpers don't stay for free.** After 40 s of pushing (`HelperStamina`) a helper stops with a line. Bram rests 14 s and goes back by himself. Anyone else drops to Will 45 (below the 60 needed) and wanders off; a friendly ask (help_change > 0, no trust loss, no anger) brings them back at Will 65. A helper whose anger at you or at Bram reaches 55 walks off.

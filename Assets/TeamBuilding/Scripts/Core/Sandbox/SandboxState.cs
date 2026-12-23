@@ -54,6 +54,7 @@ namespace TeamBuilding.Social.Sandbox
         public float LastShoveTime = -999f;
         public float PushSeconds;                 // pushing since they last rested
         public float RestUntil = -999f;           // not helping before this time (tired)
+        public bool Tired;                        // stopped pushing from tiredness; a friendly ask brings them back
         public readonly List<string> Said = new();       // this NPC's own recent lines, newest last (to avoid repeats)
         public readonly List<string> WithPlayer = new(); // recent exchange with the traveller, newest last
 

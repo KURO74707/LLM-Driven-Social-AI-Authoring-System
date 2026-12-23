@@ -101,8 +101,16 @@ namespace MotelSandbox
                 case IntentKind.Help:
                     agent.speed = walkSpeed * 1.2f;
                     // Keep following inside the interaction radius so the count stays stable as the crate moves.
+                    // At the pit lip the slot can be over the hole: walk to and test the nearest reachable point (Codex playtest).
+                    const float pushRange = .55f;
+                    if (!NavMesh.SamplePosition(pushSpot, out _, agent.stoppingDistance, agent.areaMask))
+                    {
+                        // Sample from this helper's side to avoid switching edges at a pit corner.
+                        var probe = Vector3.MoveTowards(pushSpot, transform.position, agent.radius);
+                        if (NavMesh.SamplePosition(probe, out var edge, 2f * pushRange, agent.areaMask)) pushSpot = edge.position;
+                    }
                     Go(pushSpot, .22f);
-                    AtCrate = Near(pushSpot, .55f);
+                    AtCrate = Near(pushSpot, pushRange);
                     break;
                 case IntentKind.Sabotage:
                     agent.speed = hurrySpeed;

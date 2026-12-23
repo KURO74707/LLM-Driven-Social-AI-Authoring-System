@@ -123,6 +123,12 @@ namespace TeamBuilding.Social.Sandbox
 
             mind.Trust = Clamp100(mind.Trust + Scale(v.TrustChange));
             mind.Will = Clamp100(mind.Will + Scale(v.HelpChange));
+            // A tired helper goes back on a friendly ask (Dec 23 playtest: the model kept scoring it down).
+            if (mind.Tired && v.HelpChange > 0 && v.TrustChange >= 0 && v.AngerChange <= 0)
+            {
+                mind.Tired = false;
+                mind.Will = Math.Max(mind.Will, t.HelpThreshold + 5);
+            }
             string at = NormaliseTarget(v.AngerAt, npcId);
             if (at != null) mind.AngerAt[at] = Clamp100(mind.Anger(at) + Scale(v.AngerChange));
             else if (v.AngerChange < 0) // calming down in general
@@ -267,6 +273,7 @@ namespace TeamBuilding.Social.Sandbox
             else
             {
                 m.Will = Math.Min(m.Will, s.Tuning.TiredWill);
+                m.Tired = true;
                 m.Remember("You got tired of pushing that crate and stopped. You'd go back if someone asked you nicely.", s.Tuning.MemoryLines);
             }
             return true;

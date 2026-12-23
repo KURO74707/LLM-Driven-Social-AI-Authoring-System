@@ -107,8 +107,10 @@ namespace TeamBuilding.Social.Tests
             Assert.IsTrue(stopped);
             Assert.Less(mae.Will, t.HelpThreshold, "tired helper needs asking back");
             Assert.AreNotEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind);
-            mae.Will = 90; // talked back in
-            Assert.AreEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind);
+            Assert.IsTrue(mae.Tired);
+            SandboxRules.ApplyPlayerTurn(s, MotelCast.Mae, new NpcVerdict { Reply = "Fine, one more go.", HelpChange = 3 }, Channel.Aloud);
+            Assert.IsFalse(mae.Tired);
+            Assert.AreEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind, "a friendly ask brings her back");
             mae.AngerAt[MotelCast.Player] = t.HelpQuitAnger;
             Assert.AreNotEqual(IntentKind.Help, SandboxRules.Decide(s, MotelCast.Mae).Kind, "annoyed with you: walks off");
 
