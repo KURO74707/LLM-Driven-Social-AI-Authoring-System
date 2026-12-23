@@ -126,7 +126,7 @@ namespace MotelSandbox
                 {
                     a.ReachedAt = Time.time;
                     a.Npc.ClearApproach();
-                    a.Npc.HoldFor(player.transform, 9f);
+                    SetTalkPartner(a.Npc);
                     Line(a.Npc, a.Line);
                     State.Mind(a.Npc.npcId).TalkedWithPlayer(MotelCast.NameOf(a.Npc.npcId), a.Line);
                 }

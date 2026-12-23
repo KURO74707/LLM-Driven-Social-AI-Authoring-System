@@ -85,6 +85,7 @@ namespace MotelSandbox
             UpdateAmbient();
             UpdateCheckIn();
             UpdateApproaches();
+            UpdateConversation();
             Pump();
         }
 
@@ -143,6 +144,8 @@ namespace MotelSandbox
         /// <summary>The NPC the player is facing within <paramref name="radius"/>, or null.</summary>
         private MotelNpc Addressee(float radius)
         {
+            // Keep talking to the same person while the conversation lasts, even if they drift off-centre.
+            if (talkPartner && Vector3.Distance(talkPartner.transform.position, player.transform.position) <= radius) return talkPartner;
             var cam = player.view;
             MotelNpc best = null;
             float bestScore = float.MaxValue;
@@ -183,7 +186,7 @@ namespace MotelSandbox
                     State.Mind(w.npcId).Remember($"The traveller whispered something to {toName}.", tuning.MemoryLines);
             if (!to) return;
 
-            to.HoldFor(player.transform, 14f);
+            SetTalkPartner(to);
             var juno = Npc(MotelCast.Juno);
             NoteTalkedTo(to.npcId, !whisper && juno && juno != to && Vector3.Distance(juno.transform.position, player.transform.position) <= tuning.TalkRadius);
             State.Mind(to.npcId).TalkedWithPlayer("Traveller", whisper ? $"(whispering) {text}" : text);

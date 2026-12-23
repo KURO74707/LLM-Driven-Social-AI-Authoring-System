@@ -91,6 +91,7 @@ namespace MotelSandbox
             bubbles.RemoveAll(b => b.Who == player.transform);
             draft = "";
             player.InputLocked = true;
+            SetTalkPartner(Addressee(tuning.TalkRadius));
         }
 
         private void CloseChat()
