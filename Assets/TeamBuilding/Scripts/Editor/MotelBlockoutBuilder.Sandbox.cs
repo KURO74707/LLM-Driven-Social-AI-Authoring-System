@@ -190,7 +190,13 @@ public static partial class MotelBlockoutBuilder
         text.fontStyle = FontStyle.Italic;
         text.fontSize = 48;
         text.characterSize = .011f;
-        text.color = new Color(.22f, .19f, .17f, .9f); // TextMesh is unlit: keep the ink dim so it doesn't glow in shadow
+        // Black alpha darkens the lit paper instead of glowing; depth testing keeps the ink behind the player and crate.
+        text.color = new Color(0f, 0f, 0f, .9f);
+        const string inkPath = MaterialFolder + "/MB_LabelInk.mat";
+        var ink = AssetDatabase.LoadAssetAtPath<Material>(inkPath);
+        if (!ink) { ink = new Material(Shader.Find("Sprites/Default")) { name = "Label ink" }; AssetDatabase.CreateAsset(ink, inkPath); }
+        ink.mainTexture = text.font.material.mainTexture;
+        text.GetComponent<Renderer>().sharedMaterial = ink;
 
         var flies = new GameObject("Flies").AddComponent<MotelCrateFlies>();
         flies.transform.SetParent(crate, false);
