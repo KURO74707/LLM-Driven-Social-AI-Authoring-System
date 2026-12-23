@@ -44,6 +44,7 @@ public static partial class MotelBlockoutBuilder
                 Object.DestroyImmediate(t.gameObject);
 
         ConeModels(root.Find("Pipe pit"));
+        GroupModel(root.Find("Pipe pit/Concrete bags"), pitCentre + new Vector3(2.4f, 0, -1.3f), BagsFbx, BagsYaw, "Concrete bags (model)");
 
         // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
         root.Find("Pipe pit/Cement mixer").position += MixerOffset;
@@ -247,26 +248,42 @@ public static partial class MotelBlockoutBuilder
     /// (it is modelled in metres, about 1.5 x 1.05 x 1.4 m), standing on the ground centred where the placeholder was,
     /// with one box collider around it so the NavMesh and the player go round it.
     /// </summary>
-    private static void MixerModel(Transform mixer, Vector3 centre)
+    private static void MixerModel(Transform mixer, Vector3 centre) => GroupModel(mixer, centre, MixerFbx, MixerYaw, "Cement mixer (model)");
+
+    // The Blender concrete bags (Dec 23): files from E:\USC\00_SideProject\models\concrete-bags.
+    // Pallet, neat stack and three loose bags (one torn), about 1.27 x 1.15 x 0.69 m.
+    private const string BagsFbx = "Assets/TeamBuilding/Art/ConcreteBags/ConcreteBags.fbx";
+    // Turn the model if the torn bag should face another way after import.
+    private const float BagsYaw = 0f;
+
+    /// <summary>
+    /// Swap a grey placeholder group (several boxes) for one Blender model at real size, standing on the ground at
+    /// <paramref name="centre"/>, with one box collider that the NavMesh treats as not walkable.
+    /// </summary>
+    private static Transform GroupModel(Transform group, Vector3 centre, string fbx, float yaw, string name)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MixerFbx);
-        if (!mixer || !prefab) return;
-        foreach (var r in mixer.GetComponentsInChildren<Renderer>()) r.enabled = false;
-        foreach (var c in mixer.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-        var holder = new GameObject("Cement mixer (model)").transform;
-        holder.SetParent(mixer, false);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+        if (!group || !prefab) return null;
+        foreach (var r in group.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        foreach (var c in group.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        var holder = new GameObject(name).transform;
+        holder.SetParent(group, false);
         holder.position = centre;
         holder.rotation = Quaternion.identity;
         var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         model.transform.SetParent(holder, false);
         model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.Euler(0, MixerYaw, 0);
+        model.transform.localRotation = Quaternion.Euler(0, yaw, 0);
         foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         var b = LocalBounds(holder, model);
         model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
         var col = holder.gameObject.AddComponent<BoxCollider>();
         col.center = Vector3.up * b.size.y * .5f;
         col.size = b.size;
+        var modifier = holder.gameObject.AddComponent<NavMeshModifier>();
+        modifier.overrideArea = true;
+        modifier.area = NavMesh.GetAreaFromName("Not Walkable");
+        return holder;
     }
 
     // The Blender traffic cones (Dec 23): files from E:\USC\00_SideProject\models\traffic-cones.
