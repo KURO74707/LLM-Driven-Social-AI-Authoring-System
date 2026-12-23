@@ -44,6 +44,7 @@ public static partial class MotelBlockoutBuilder
 
         // Clear the helper's side of the push route. Move the card and Mae's mixer stops with it.
         root.Find("Pipe pit/Cement mixer").position += MixerOffset;
+        MixerModel(root.Find("Pipe pit/Cement mixer"), pitCentre + MixerOffset + new Vector3(2.6f, 0, 1.1f));
         BakeSandboxNavMesh();
 
         var play = Group("Sandbox (v1)");
@@ -233,6 +234,46 @@ public static partial class MotelBlockoutBuilder
         return model;
     }
 
+    // The Blender cement mixer (Dec 23): files from E:\USC\00_SideProject\models\cement-mixer.
+    private const string MixerFbx = "Assets/TeamBuilding/Art/CementMixer/CementMixer.fbx";
+    // Turn the model if it faces the wrong way after import (drum mouth should face the pit, -x).
+    private const float MixerYaw = 0f;
+
+    /// <summary>
+    /// Swap the grey mixer (frame, drum, wheels) for the Blender model if it's imported. Kept at its own size
+    /// (it is modelled in metres, about 1.5 x 1.05 x 1.4 m), standing on the ground centred where the placeholder was,
+    /// with one box collider around it so the NavMesh and the player go round it.
+    /// </summary>
+    private static void MixerModel(Transform mixer, Vector3 centre)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MixerFbx);
+        if (!mixer || !prefab) return;
+        foreach (var r in mixer.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        foreach (var c in mixer.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        var holder = new GameObject("Cement mixer (model)").transform;
+        holder.SetParent(mixer, false);
+        holder.position = centre;
+        holder.rotation = Quaternion.identity;
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        model.transform.SetParent(holder, false);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.Euler(0, MixerYaw, 0);
+        foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        var b = LocalBounds(holder, model);
+        model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        var col = holder.gameObject.AddComponent<BoxCollider>();
+        col.center = Vector3.up * b.size.y * .5f;
+        col.size = b.size;
+    }
+
+    private static Transform FindNamed(Transform parent, string part)
+    {
+        if (!parent) return null;
+        foreach (var t in parent.GetComponentsInChildren<Transform>(true))
+            if (t != parent && t.name.ToLowerInvariant().Contains(part)) return t;
+        return null;
+    }
+
     private static Bounds LocalBounds(Transform space, GameObject go)
     {
         var rs = go.GetComponentsInChildren<Renderer>();
@@ -360,7 +401,10 @@ public static partial class MotelBlockoutBuilder
             nail.GetComponent<Renderer>().sharedMaterial = Mats[i % 2 == 0 ? "Rust" : "Metal"];
         }
         Marker("Loose nails (clue)", c, new Vector3(6.3f, .4f, 7.25f)).AddComponent<MotelInspectable>().Set("room4_nails", "Loose nails");
-        var card = Box("Mae's business card", c, pitCentre + MixerOffset + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
+        // The Blender mixer has Mae's card on its motor box: that piece becomes the clue.
+        var modelCard = FindNamed(root.Find("Pipe pit/Cement mixer/Cement mixer (model)"), "card");
+        var card = modelCard ? modelCard.gameObject
+            : Box("Mae's business card", c, pitCentre + MixerOffset + new Vector3(2.6f, .62f, .75f), new Vector3(.12f, .02f, .08f), "Card", collider: false);
         var inspect = card.AddComponent<MotelInspectable>();
         inspect.Set("mae_card", "Business card");
         inspect.hideWhenFound = true;
