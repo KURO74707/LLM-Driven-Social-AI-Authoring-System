@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -66,7 +68,8 @@ public static partial class MotelBlockoutBuilder
     {
         var rooms = root.Find("Rooms 1-4");
         const string doors = KitArt + "MotelDoors/MotelDoors.fbx";
-        if (rooms && AssetDatabase.LoadAssetAtPath<GameObject>(doors))
+        // With the room-block layout in, its file places the doors and numbers instead.
+        if (rooms && AssetDatabase.LoadAssetAtPath<GameObject>(doors) && !File.Exists(RoomsLayout))
         {
             for (int n = 1; n <= 4; n++)
             {
@@ -96,6 +99,93 @@ public static partial class MotelBlockoutBuilder
             if (pieces.Length == 0) continue;
             if (PlacePieces(fbx, parking, at, 0f, grey + " (model)", pieces))
                 HideRenderers(parking.Find(grey)); // colliders stay: cover and overhearing
+        }
+    }
+
+    // ------------------------------------------------------------------ groups 2-4: layout files
+
+    // Placement files from the modelling thread (motel-assembly\layout_*.json, copied here). Each entry:
+    // piece (object name in the FBX), fbx (path; its file name picks Art/<Name>/<Name>.fbx), group, position
+    // (Unity world x,y,z), yaw (Unity Y degrees), and an optional note = keep the imported local rotation.
+    private const string AssemblyFolder = KitArt + "MotelAssembly/";
+    private const string OfficeLayout = AssemblyFolder + "layout_office.json";
+    private const string RoomsLayout = AssemblyFolder + "layout_rooms.json";
+    private const string YardLayout = AssemblyFolder + "layout_yard.json";
+    // Placed by KitClues instead, so they keep their inspect prompts.
+    private static readonly HashSet<string> PlacedElsewhere = new() { "GuestLog", "ReceiptBook", "CameraRecorder" };
+
+    /// <summary>
+    /// Assemble the office, the room block and shed, and the yard from their layout files, then hide the grey
+    /// blockout they replace (renderers only: colliders, doorways, the NavMesh and the crate route stay).
+    /// Runs before the NavMesh bake.
+    /// </summary>
+    private static void KitLayouts()
+    {
+        if (AssembleLayout(OfficeLayout) > 0)
+            HideGrey(root.Find("Office"));
+        if (AssembleLayout(RoomsLayout) > 0)
+        {
+            HideGrey(root.Find("Rooms 1-4"));
+            HideGrey(root.Find("Ice and vending alcove"));
+            HideGrey(root.Find("Tool shed"));
+        }
+        if (AssembleLayout(YardLayout) > 0)
+        {
+            HideGrey(root.Find("Ground"));
+            HideGrey(root.Find("Bounds"));
+            HideGrey(root.Find("Lights"));
+            foreach (Transform t in root.Find("Parking") ? root.Find("Parking") : root)
+                if (t.name == "Stall line") HideRenderers(t);
+        }
+    }
+
+    /// <summary>Place every entry of one layout file. Returns how many pieces went in (0 = no file).</summary>
+    private static int AssembleLayout(string path)
+    {
+        if (!File.Exists(path)) return 0;
+        var json = JToken.Parse(File.ReadAllText(path));
+        var entries = json is JArray a ? a : (JArray)(json["pieces"] ?? json["entries"] ?? json.Children<JProperty>().First(p => p.Value is JArray).Value);
+        var kit = root.Find("Motel kit") ?? Group("Motel kit");
+        var prefabs = new Dictionary<string, GameObject>();
+        int placed = 0;
+        foreach (var e in entries)
+        {
+            string piece = (string)e["piece"];
+            if (string.IsNullOrEmpty(piece) || PlacedElsewhere.Contains(piece)) continue;
+            string file = Path.GetFileName(((string)e["fbx"] ?? "").Replace('\\', '/'));
+            string fbx = KitArt + Path.GetFileNameWithoutExtension(file) + "/" + file;
+            if (!prefabs.TryGetValue(fbx, out var prefab)) prefabs[fbx] = prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            var source = prefab ? prefab.transform.Find(piece) : null;
+            if (!source) { Debug.LogWarning($"Motel kit: {piece} not found in {fbx}"); continue; }
+
+            string groupName = (string)e["group"] ?? Path.GetFileNameWithoutExtension(file);
+            var group = kit.Find(groupName) ?? Group(groupName, kit);
+            var pos = e["position"];
+            var at = pos is JArray p3 ? new Vector3((float)p3[0], (float)p3[1], (float)p3[2])
+                : new Vector3((float)pos["x"], (float)pos["y"], (float)pos["z"]);
+            var holder = new GameObject(piece).transform;
+            holder.SetParent(group, false);
+            holder.SetPositionAndRotation(at, Quaternion.Euler(0, (float?)e["yaw"] ?? 0f, 0));
+            var go = Object.Instantiate(source.gameObject, holder, false);
+            go.name = piece;
+            go.transform.localPosition = Vector3.zero;
+            if (e["note"] == null) go.transform.localRotation = Quaternion.identity;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            placed++;
+        }
+        return placed;
+    }
+
+    /// <summary>Hide the grey blockout under <paramref name="t"/>, leaving any Blender model already swapped in.</summary>
+    private static void HideGrey(Transform t)
+    {
+        if (!t) return;
+        foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+        {
+            bool model = false;
+            for (var p = r.transform; p && p != t; p = p.parent)
+                if (p.name.Contains("(model")) { model = true; break; }
+            if (!model) r.enabled = false;
         }
     }
 

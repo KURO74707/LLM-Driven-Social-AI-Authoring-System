@@ -56,6 +56,7 @@ public static partial class MotelBlockoutBuilder
         root.Find("Pipe pit/Cement mixer").position += MixerOffset;
         MixerModel(root.Find("Pipe pit/Cement mixer"), pitCentre + MixerOffset + new Vector3(2.6f, 0, 1.1f));
         KitDoorsAndCars();
+        KitLayouts();
         BakeSandboxNavMesh();
 
         var play = Group("Sandbox (v1)");
