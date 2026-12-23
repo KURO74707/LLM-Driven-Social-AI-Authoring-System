@@ -56,6 +56,11 @@ namespace MotelSandbox
             faceTarget = null;
         }
 
+        /// <summary>Walk up to someone on their own initiative (overrides the routine until reached or cleared).</summary>
+        public Transform ApproachTarget { get; private set; }
+        public void Approach(Transform who) => ApproachTarget = who;
+        public void ClearApproach() => ApproachTarget = null;
+
         public void SetIntent(Intent intent, string doing)
         {
             if (!intent.Equals(Intent)) actionUntil = 0;
@@ -81,6 +86,15 @@ namespace MotelSandbox
             }
             agent.isStopped = false;
             faceTarget = null;
+
+            if (ApproachTarget)
+            {
+                AtCrate = false;
+                agent.speed = walkSpeed * 1.5f;
+                Go(ApproachTarget.position, 1.5f);
+                Face(ApproachTarget.position);
+                return;
+            }
 
             switch (Intent.Kind)
             {

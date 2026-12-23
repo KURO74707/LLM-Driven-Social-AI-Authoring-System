@@ -84,6 +84,7 @@ namespace MotelSandbox
             UpdatePour();
             UpdateAmbient();
             UpdateCheckIn();
+            UpdateApproaches();
             Pump();
         }
 
@@ -183,6 +184,8 @@ namespace MotelSandbox
             if (!to) return;
 
             to.HoldFor(player.transform, 14f);
+            var juno = Npc(MotelCast.Juno);
+            NoteTalkedTo(to.npcId, !whisper && juno && juno != to && Vector3.Distance(juno.transform.position, player.transform.position) <= tuning.TalkRadius);
             State.Mind(to.npcId).TalkedWithPlayer("Traveller", whisper ? $"(whispering) {text}" : text);
             thinking[to.npcId] = Time.time;
             var channel = whisper ? Channel.Whisper : Channel.Aloud;
@@ -247,6 +250,7 @@ namespace MotelSandbox
             if (string.IsNullOrWhiteSpace(text)) return;
             AddText(id, true, text);
             State.Mind(id).TalkedWithPlayer("Traveller (text)", text);
+            NoteTalkedTo(id, false);
             var npc = Npc(id);
             if (npc) AddBubble(npc.transform, MotelCast.NameOf(id), "(checks phone)", Audibility.Clear, false, action: true);
             thinking[id] = Time.time;
@@ -593,6 +597,7 @@ namespace MotelSandbox
             bool isNew = SandboxRules.FindClue(State, i.clueId);
             if (clue != null) ShowClue(clue.Title, clue.Text, isNew);
             if (i.hideWhenFound) i.gameObject.SetActive(false);
+            OnInspected(i.clueId);
         }
 
         // ------------------------------------------------------------------ LLM queue

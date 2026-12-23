@@ -51,3 +51,15 @@ clear and you are free to turn in (it doesn't have to reach the pit). Tuning: `C
   only shareable when trust or found clues allow, so the LLM never decides facts.
 - Replies and player lines are capped at 2 lines. NPCs talk to each other about every 30 s.
 - At 93% of the evening Mae pours; 30 s later it is full night.
+
+## NPCs who come up to you (Dec 23)
+
+NPCs sometimes walk over on their own and say one line. Only one at a time, with a 40 s cooldown, and never while you are typing, on the phone, or have talked to someone in the last 8 s. Answer them (Enter or a text) or walk away; walking off (more than 6 m, or 14 s of silence) costs 4 trust and a little anger.
+
+| Who | Trigger | Line (escalates) |
+|---|---|---|
+| Mae | you stand within 1.9 m of the pit centre | "Careful, that edge is soft." then sharper each time, with growing anger |
+| Rook | you inspect the crate nails or crate label while he is within 25 m | "Looking for something, friend?" |
+| Juno | 20 to 45 s after you talk with Rook out of her earshot (whisper, text, or she was over 8 m away) | "So. What was Rook telling you?" |
+
+Each NPC also remembers the moment, so the LLM can follow up. Code: `MotelSandboxGame.Approach.cs`, `MotelNpc.Approach()`.
