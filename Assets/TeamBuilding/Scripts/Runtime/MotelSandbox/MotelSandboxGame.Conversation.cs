@@ -33,6 +33,8 @@ namespace MotelSandbox
             // Too far (pushed, or you walked away): the conversation is over.
             if (Vector3.Distance(talkPartner.transform.position, player.transform.position) > tuning.TalkRadius + 1f)
             {
+                // Let them go now rather than when the last hold runs out (not during the scripted check-in).
+                if (checkIn != CheckIn.Intro && !thinking.ContainsKey(talkPartner.npcId)) talkPartner.Release();
                 talkPartner = null;
                 return;
             }

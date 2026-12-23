@@ -135,6 +135,8 @@ namespace MotelSandbox
             }
             // Reached: did the traveller answer, or walk off?
             if (lastSpokeToPlayer.TryGetValue(a.Npc.npcId, out var t) && t >= a.ReachedAt) { EndApproach(); return; }
+            if (typing && talkPartner == a.Npc) return; // still typing an answer: not ignoring them
+            if (typing && Vector3.Distance(a.Npc.transform.position, player.transform.position) <= tuning.TalkRadius) return;
             if (Vector3.Distance(a.Npc.transform.position, player.transform.position) > 6f || Time.time - a.ReachedAt > 14f)
             {
                 var m = State.Mind(a.Npc.npcId);
