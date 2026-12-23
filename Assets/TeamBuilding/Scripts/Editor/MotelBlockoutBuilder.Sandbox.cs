@@ -21,7 +21,8 @@ public static partial class MotelBlockoutBuilder
 
     // Bram has already dragged the crate from room 4 to just in front of room 3 (the traveller's room).
     // From here it is pushed in a straight line to the pit; room 3's door is free once it has moved ~1.4 m.
-    private static readonly Vector3 CrateStart = new(2.6f, 0f, 6.2f);
+    // Keep the rotated footprint on the asphalt, just clear of the raised walkway at z = 6.5 (Codex, wood crate import).
+    private static readonly Vector3 CrateStart = new(2.6f, 0f, 5.67f);
     private static readonly Vector3 Room3Door = new(2.6f, 1f, 7.85f);
     private static readonly Vector3 MixerOffset = new(1.6f, 0, -.7f);
 
@@ -182,12 +183,13 @@ public static partial class MotelBlockoutBuilder
         var b = LocalBounds(crate, model);
         if (b.size.x > .01f && b.size.z > .01f)
         {
-            float k = Mathf.Min(1.2f / b.size.x, 1.3f / b.size.z);
-            model.transform.localScale *= k;
+            float sx = 1.2f / b.size.x, sz = 1.3f / b.size.z;
+            model.transform.localScale = Vector3.Scale(model.transform.localScale, new Vector3(sx, Mathf.Min(sx, sz), sz));
             b = LocalBounds(crate, model);
         }
         model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
-        sideX = b.extents.x + .005f;
+        // The paper sits on the inset planks (x = 0.565 m in the FBX), inside the projecting lid and rails.
+        sideX = model.transform.localPosition.x + .565f * model.transform.localScale.x;
         foreach (var t in model.GetComponentsInChildren<Transform>())
             if (t != model.transform && t.name.ToLowerInvariant().Contains("lid")) { lid = t; break; }
         return model;
@@ -200,11 +202,13 @@ public static partial class MotelBlockoutBuilder
         bool first = true;
         foreach (var r in rs)
         {
-            var wb = r.bounds;
+            // World-aligned bounds would inflate the footprint when the crate faces the pit.
+            var local = r.localBounds;
+            var toCrate = space.worldToLocalMatrix * r.localToWorldMatrix;
             for (int i = 0; i < 8; i++)
             {
-                var corner = wb.center + Vector3.Scale(wb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                var p = space.InverseTransformPoint(corner);
+                var corner = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = toCrate.MultiplyPoint3x4(corner);
                 if (first) { b = new Bounds(p, Vector3.zero); first = false; } else b.Encapsulate(p);
             }
         }
