@@ -75,4 +75,4 @@ Opening the chat near someone makes them your conversation partner. They stay pu
 
 ## No repeated lines (Dec 23)
 
-An NPC's reply may not repeat any of its own last 4 lines (`SandboxText.IsRepeat`: same words, or 70%+ of the words of a recent line, at least 3 shared). A repeat is sent back to the model once with the repeated line named; if the second try still repeats, the model's scores are kept and the words are swapped for an unused offline line. The offline lines skip recent ones too, and the hide-a-secret prompt asks for fresh deflections.
+An NPC's reply may not repeat any of its own last 4 lines (`SandboxText.IsRepeat`: same words, or 55%+ of the content words of a recent line, at least 3 shared; filler words like "the", "it" ignored). A repeat is sent back to the model once with the repeated line named; if the second try still repeats, the model's scores are kept and the words are swapped for an unused offline line. The offline lines skip recent ones too, and the hide-a-secret prompt asks for fresh deflections.

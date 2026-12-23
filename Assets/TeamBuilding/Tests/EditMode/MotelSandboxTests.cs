@@ -129,6 +129,11 @@ namespace TeamBuilding.Social.Tests
             Assert.IsTrue(SandboxText.IsRepeat("(offline) Otto went to town, if you must know!", recent));
             Assert.IsTrue(SandboxText.IsRepeat("Otto went into town, if you really must know.", recent));
             Assert.IsFalse(SandboxText.IsRepeat("Otto? He left before you got here. Why?", recent));
+            // Codex playtest 9935071: these two slipped past the first version.
+            Assert.IsTrue(SandboxText.IsRepeat("Otto left for town - can't say where else. The crate... Bram says it's heavy enough two people can barely move it.",
+                new[] { "Otto drove to town last night - can't say where else. The crate... Bram says it won't budge with one person." }));
+            Assert.IsFalse(SandboxText.IsRepeat("Mae was just telling me to hurry, she's sealing that pit before night falls.",
+                new[] { "Otto drove to town last night - can't say where else. The crate... Bram says it won't budge with one person." }));
             Assert.IsFalse(SandboxText.IsRepeat("Fine.", new[] { "Fine, whatever." }));
         }
 

@@ -79,7 +79,7 @@ namespace TeamBuilding.Social.Sandbox
         /// "(offline)", punctuation and case, or most of its words already in one recent line (Dec 23, Emily:
         /// an NPC must not repeat a sentence within its last 4 replies).
         /// </summary>
-        public static bool IsRepeat(string line, IEnumerable<string> recent, float overlap = .7f)
+        public static bool IsRepeat(string line, IEnumerable<string> recent, float overlap = .55f)
         {
             var a = Words(line);
             if (a.Count == 0 || recent == null) return false;
@@ -88,13 +88,21 @@ namespace TeamBuilding.Social.Sandbox
                 var b = Words(r);
                 if (b.Count == 0) continue;
                 if (a.SequenceEqual(b)) return true;
-                var sa = new HashSet<string>(a);
-                var sb = new HashSet<string>(b);
+                // Compare content words only, so "the", "it", "and" don't hide (or fake) a reworded repeat.
+                var sa = new HashSet<string>(a.Where(w => !Filler.Contains(w)));
+                var sb = new HashSet<string>(b.Where(w => !Filler.Contains(w)));
+                if (sa.Count == 0 || sb.Count == 0) continue;
                 int shared = sa.Count(sb.Contains);
                 if (shared >= 3 && shared >= overlap * Math.Min(sa.Count, sb.Count)) return true;
             }
             return false;
         }
+
+        private static readonly HashSet<string> Filler = new()
+        {
+            "a", "an", "the", "and", "or", "but", "so", "to", "of", "in", "on", "at", "for", "with", "it", "it's", "is",
+            "was", "be", "i", "i'm", "you", "your", "me", "my", "we", "he", "she", "they", "that", "this", "just", "if", "as",
+        };
 
         private static List<string> Words(string text)
         {
