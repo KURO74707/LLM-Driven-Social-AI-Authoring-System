@@ -76,12 +76,11 @@ public static partial class MotelBlockoutBuilder
                 var at = new Vector3(DoorwayX[n - 1], .12f, 8f);
                 bool broken = n == 4;
                 var placed = broken
-                    ? PlacePieces(doors, rooms, at, 180f, "Door 4 (model, damaged)",
-                        new[] { "BrokenDoor_Frame", "BrokenDoor_Leaf", "BrokenDoor_Splinters" }, "BrokenDoor_Leaf")
+                    ? PlacePieces(doors, rooms, at, 180f, "Door 4 (model, ajar)",
+                        new[] { "AjarDoor_Frame", "AjarDoor_Leaf", "AjarDoor_Splinters" }, "AjarDoor_Leaf")
                     : PlacePieces(doors, rooms, at, 180f, $"Door {n} (model)", new[] { "Door_Frame", "Door_Leaf" });
                 if (!placed) continue;
-                HideRenderers(rooms.Find(broken ? "Door 4 (damaged)" : $"Door {n}"));
-                if (broken) HideRenderers(rooms.Find("Splintered frame"));
+                HideRenderers(rooms.Find(broken ? "Door 4 (ajar)" : $"Door {n}"));
                 if (PlacePieces(doors, rooms, new Vector3(DoorwayX[n - 1], 2.52f, 8f), 180f, $"Room number {n} (model)", new[] { $"RoomNumber_{n}" }))
                     HideRenderers(rooms.Find($"Room number {n}"));
             }
