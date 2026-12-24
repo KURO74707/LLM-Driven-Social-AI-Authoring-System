@@ -99,7 +99,26 @@ public static partial class MotelBlockoutBuilder
         lamp.type = LightType.Point;
         lamp.color = new Color(1f, .68f, .4f);
         lamp.range = 4f;
-        lamp.intensity = 1.2f;
+        lamp.intensity = .9f;
         lamp.shadows = LightShadows.Soft;
+
+        // Where the camera goes when the player presses E on the door: eye height just outside the gap at the lock
+        // side, looking in and to the left past the leaf. Tune in the scene; the game reads this transform.
+        var peek = new GameObject("Room 4 peek").transform;
+        peek.SetParent(g, false);
+        peek.position = new Vector3(7.2f, 1.5f, 7.45f);
+        peek.rotation = Quaternion.LookRotation(new Vector3(6.3f, .8f, 10.4f) - peek.position);
+
+        // Interior reflections: without this the broken mirror and glossy bits reflect the bright outdoor sky.
+        var probe = new GameObject("Room 4 reflections").AddComponent<ReflectionProbe>();
+        probe.transform.SetParent(g, false);
+        probe.transform.position = new Vector3((Room4X0 + Room4X1) / 2, 1.4f, (z0 + z1) / 2);
+        probe.size = new Vector3(Room4X1 - Room4X0, h, z1 - z0);
+        probe.boxProjection = true;
+        probe.importance = 10;
+        probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+        probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+        probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.SolidColor;
+        probe.backgroundColor = Color.black;
     }
 }

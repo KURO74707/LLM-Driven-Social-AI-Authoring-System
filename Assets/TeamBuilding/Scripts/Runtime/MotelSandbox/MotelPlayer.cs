@@ -46,6 +46,8 @@ namespace MotelSandbox
         public bool Crouching { get; private set; }
         public bool HoldingInteract { get; private set; }
         public float Pitch => pitch;
+        /// <summary>While set, the camera eases to this pose (peeking through room 4's door gap).</summary>
+        public Transform PeekPose { get; set; }
 
         private CharacterController motor;
         private Transform body;
@@ -53,6 +55,7 @@ namespace MotelSandbox
         private float pitch, fall;
         private Vector3 camPos;
         private Vector3 knock;
+        private float peekBlend;
 
         private void Awake()
         {
@@ -124,8 +127,20 @@ namespace MotelSandbox
             // A wall can push the camera right into the capsule at the front desk.
             if (bodyRenderer) bodyRenderer.forceRenderingOff = (camPos - Pivot).sqrMagnitude < 1.5f * 1.5f;
             var look = LookPoint();
-            view.transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(look - camPos));
-            view.fieldOfView = fieldOfView;
+            var rot = Quaternion.LookRotation(look - camPos);
+            peekBlend = Mathf.MoveTowards(peekBlend, PeekPose ? 1f : 0f, Time.deltaTime / .45f);
+            if (peekBlend > 0f && PeekPose)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, peekBlend);
+                view.transform.SetPositionAndRotation(Vector3.Lerp(camPos, PeekPose.position, k), Quaternion.Slerp(rot, PeekPose.rotation, k));
+                view.fieldOfView = Mathf.Lerp(fieldOfView, 50f, k);
+                if (bodyRenderer) bodyRenderer.forceRenderingOff = true;
+            }
+            else
+            {
+                view.transform.SetPositionAndRotation(camPos, rot);
+                view.fieldOfView = fieldOfView;
+            }
             if (Application.isPlaying && areaLabels)
                 for (int i = 0; i < areaLabels.childCount; i++)
                     areaLabels.GetChild(i).rotation = view.transform.rotation;

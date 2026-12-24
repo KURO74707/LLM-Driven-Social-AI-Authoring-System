@@ -98,6 +98,17 @@ namespace MotelSandbox
             if (kb == null) return;
             if (kb.f9Key.wasPressedThisFrame) { ResetEvening(); return; }
             if (kb.f1Key.wasPressedThisFrame) showPanel = !showPanel;
+            if (player.PeekPose)
+            {
+                // Peeking through room 4's door gap: E, Esc or any move key steps back.
+                if (Time.frameCount != openedFrame && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame ||
+                    kb.wKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame))
+                {
+                    player.PeekPose = null;
+                    player.InputLocked = false;
+                }
+                return;
+            }
             bool enter = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
             bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             if (typing)
@@ -639,6 +650,18 @@ namespace MotelSandbox
             var i = Focused();
             if (!i) return;
             if (i.clueId == "room3_door") { RoomDoor(); return; }
+            if (i.clueId == "room4_door")
+            {
+                // Peek through the gap (Dec 24, Emily chose "Peek with E"): the camera moves up to the door.
+                var peek = GameObject.Find("Room 4 peek");
+                if (peek)
+                {
+                    player.PeekPose = peek.transform;
+                    player.InputLocked = true;
+                    openedFrame = Time.frameCount;
+                    Toast("E to step back", 3f);
+                }
+            }
             var clue = MotelCast.Clue(i.clueId);
             bool isNew = SandboxRules.FindClue(State, i.clueId);
             if (clue != null) ShowClue(clue.Title, clue.Text, isNew);
