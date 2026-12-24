@@ -82,3 +82,9 @@ An NPC's reply may not repeat any of its own last 4 lines (`SandboxText.IsRepeat
 The builder swaps a grey placeholder for its Blender model when the FBX is under `Assets/TeamBuilding/Art/<Prop>/` (kept on Emily's laptop, not in git); without it the grey placeholder stays. In so far: wood crate, vending machine, cement mixer (Mae's card on it is the clue), traffic cones, concrete bags, wood planks, dirt piles. Solid props are marked Not Walkable on the NavMesh. Keep the pit's north-north-east side clear: the crate comes in from there.
 
 **Pit walkway.** The plank walkway lies across the pit where the crate drops. When the crate is 2.2 m from the pit, Mae calls out and the walkway slides aside to the ground south of the pit (`MotelPitWalkway`).
+
+## Ground paint (Dec 24)
+
+Emily wanted to mix water into the pavement to hide the repeating tiles. **Team Building > Motel Sandbox > Ground Paint** opens a brush: tick Painting, then drag in the Scene view (Shift+drag erases). It has three layers: Wet (darker and glossier), Puddle (water texture, mirror-smooth and flat) and Grime (darker tint). You can set the brush size, strength and soft edge. "Add random variation" scatters wet patches and grime in one click.
+
+The brush paints a world-space mask (`Art/GroundPaint/GroundPaintMask.png`, 1024², covering x -20..20 and z -18..14) that the `TeamBuilding/Ground Paint` shader reads. Because it doesn't depend on tile vertices, paint is smooth on low-poly tiles and carries across tile joins. The builder puts the ground, sidewalk and road pieces on `MotelGround_Paint.mat` and never overwrites the material or the mask, so painting survives rebuilds.

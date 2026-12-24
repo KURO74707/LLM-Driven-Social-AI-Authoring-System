@@ -131,11 +131,42 @@ public static partial class MotelBlockoutBuilder
         }
         if (AssembleLayout(YardLayout) > 0)
         {
+            ApplyGroundPaint(root.Find("Motel kit"));
             HideGrey(root.Find("Ground"));
             HideGrey(root.Find("Bounds"));
             HideGrey(root.Find("Lights"));
             foreach (Transform t in root.Find("Parking") ? root.Find("Parking") : root)
                 if (t.name == "Stall line") HideRenderers(t);
+        }
+    }
+
+    /// <summary>
+    /// Put the ground, sidewalk and road kit pieces on the paintable ground material (shader "TeamBuilding/Ground
+    /// Paint", same textures as MotelGround.mat) with Emily's painted mask. The material and mask are created once
+    /// and never overwritten, so painting and tweaks survive rebuilds.
+    /// </summary>
+    private static void ApplyGroundPaint(Transform kit)
+    {
+        var shader = Shader.Find("TeamBuilding/Ground Paint");
+        if (!kit || !shader) return;
+        var paint = AssetDatabase.LoadAssetAtPath<Material>(MotelGroundPaint.MaterialPath);
+        foreach (var r in kit.GetComponentsInChildren<Renderer>(true))
+        {
+            var src = r.sharedMaterial;
+            if (!src || !src.name.StartsWith("MotelGround")) continue;
+            if (!paint)
+            {
+                Directory.CreateDirectory(MotelGroundPaint.Folder);
+                paint = new Material(shader) { name = "MotelGround_Paint" };
+                foreach (var tex in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" })
+                    if (src.HasProperty(tex) && src.GetTexture(tex)) paint.SetTexture(tex, src.GetTexture(tex));
+                if (src.HasProperty("_BaseColor")) paint.SetColor("_BaseColor", src.GetColor("_BaseColor"));
+                if (src.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", src.GetFloat("_Smoothness"));
+                paint.SetTexture("_PaintMask", MotelGroundPaint.EnsureMask());
+                paint.SetVector("_MaskRect", MotelGroundPaint.MaskRect);
+                AssetDatabase.CreateAsset(paint, MotelGroundPaint.MaterialPath);
+            }
+            if (src != paint) r.sharedMaterial = paint;
         }
     }
 
