@@ -131,7 +131,12 @@ public static partial class MotelBlockoutBuilder
             // With the Room4 kit (floor, ceiling, partition, furniture) in, drop the grey lining and mess; keep the lamp.
             var kit = root.Find("Motel kit");
             if (kit && System.Array.Exists(kit.GetComponentsInChildren<Transform>(true), t => t.name.StartsWith("Room4")))
+            {
                 HideGrey(root.Find("Room 4 interior"));
+                foreach (var t in kit.GetComponentsInChildren<Transform>(true))
+                    if (t.name.StartsWith("Room4_Lamp") && t.TryGetComponent<Renderer>(out var lampMesh))
+                        lampMesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
         if (AssembleLayout(YardLayout) > 0)
         {

@@ -151,7 +151,7 @@ namespace TeamBuilding.Social.Sandbox
             new ClueDef { Id = "office_camera", Title = "Office camera", Text = "The camera's light is dead. On the recorder inside, last night 11:30 to 11:50 is blank." },
             new ClueDef { Id = "receipt_book", Title = "Receipt book", Text = "Cash receipts for room 2, last night 11:40. Room 2 isn't in the guest log." },
             new ClueDef { Id = "sedan", Title = "Dusty sedan", Text = "A room 2 key tag on the dash. A cash guest that isn't on the books. Under the seat: an empty envelope marked OTTO." },
-            new ClueDef { Id = "room4_door", Title = "Room 4 door", Text = "Not quite shut, the lock splintered, a dark smear on the frame wiped badly. Through the gap, by a fallen lamp's light: pillows on the floor, drawers hanging out, something broken by the dresser." },
+            new ClueDef { Id = "room4_door", Title = "Room 4 door", Text = "Not quite shut, the lock splintered, a dark smear on the frame wiped badly. Through the gap, by a crooked bedside lamp: pillows on the floor, drawers hanging out, something broken by the dresser." },
             // Crate hints (Dec 21, Emily): nothing says "body" outright; the player has to put it together.
             new ClueDef { Id = "crate_nails", Title = "Crate nails", Text = "Bent, mismatched nails, half of them hammered in crooked. Somebody closed this in a hurry." },
             new ClueDef { Id = "crate_label", Title = "Crate label", Text = "Handwritten: MAE - TOWER PARTS. Loopy capitals, the R slanted hard to the right." },

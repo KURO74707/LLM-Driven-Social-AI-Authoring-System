@@ -10,7 +10,7 @@ using UnityEngine;
 public static partial class MotelBlockoutBuilder
 {
     private const float Room4X0 = 4f, Room4X1 = 8f, Room4Wall = .2f, Room4Floor = .12f;
-    private const float Room4DoorHalf = .5f, Room4AjarYaw = -8f; // about 14 cm open at the latch side
+    private const float Room4DoorHalf = .5f, Room4AjarYaw = -26f; // about 10 cm clear view past the 25 cm wall (modelling thread renders, Dec 24)
     public const string Room4InteriorFbx = "Assets/TeamBuilding/Art/Room4Interior/Room4Interior.fbx";
 
     /// <summary>Hollow shell for room 4 (grey walls with colliders) and a closed-off doorway.</summary>
@@ -33,7 +33,7 @@ public static partial class MotelBlockoutBuilder
 
     private static float DoorX(int n) => -8 + (n - 1) * 4 + 2.6f;
 
-    /// <summary>Grey door leaf swung about 8 degrees inward on its west hinge.</summary>
+    /// <summary>Grey door leaf swung about 26 degrees inward on its west hinge.</summary>
     private static void Room4Door(Transform r, float x, float z0)
     {
         var hinge = new Vector3(x - Room4DoorHalf, 1.05f, z0 - .04f);
@@ -78,8 +78,8 @@ public static partial class MotelBlockoutBuilder
             float f = Room4Floor;
             // Bed along the back wall, head to the east, rumpled and stripped; nightstand and lamp beside it.
             Box("Bed", mess, new Vector3(6f, f + .25f, 10.95f), new Vector3(1.5f, .5f, 1.4f), "Bedding", collider: false);
-            Box("Nightstand", mess, new Vector3(7.4f, f + .3f, 11.4f), new Vector3(.45f, .6f, .45f), "Wood", collider: false);
-            Box("Lamp knocked over (still on)", mess, new Vector3(7.05f, f + .12f, 10.95f), new Vector3(.22f, .22f, .4f), "Window", Quaternion.Euler(0, 30, 0), false, false);
+            Box("Nightstand", mess, new Vector3(6.72f, f + .3f, 11.4f), new Vector3(.45f, .6f, .45f), "Wood", collider: false);
+            Box("Lamp, shade knocked crooked", mess, new Vector3(6.72f, f + .75f, 11.5f), new Vector3(.22f, .4f, .22f), "Window", Quaternion.Euler(0, 0, 14), false, false);
             Box("Pillow on the floor", mess, new Vector3(6.9f, f + .08f, 9.7f), new Vector3(.6f, .16f, .4f), "Bedding", Quaternion.Euler(0, 25, 8), false, false);
             Box("Pillow on the floor (2)", mess, new Vector3(5.9f, f + .08f, 9.25f), new Vector3(.6f, .16f, .4f), "Bedding", Quaternion.Euler(0, -40, 0), false, false);
             Box("Blanket half off", mess, new Vector3(5.55f, f + .2f, 10.3f), new Vector3(.4f, .4f, 1.3f), "Bedding", Quaternion.Euler(0, 0, 30), false, false);
@@ -91,11 +91,11 @@ public static partial class MotelBlockoutBuilder
             Box("Chair on its side", mess, new Vector3(5.6f, f + .22f, 8.85f), new Vector3(.45f, .45f, .5f), "Wood", Quaternion.Euler(0, 20, 90), false, false);
         }
 
-        // The only light: the bedside lamp, knocked to the floor but still on (bulb about (7.05, .27, 10.95), per the
-        // Room4 kit). Always on (not a night light), warm and low, with soft shadows so it only escapes through the gap.
+        // The only light: the bedside lamp on the nightstand, its shade knocked crooked (bulb at (6.72, 1.045, 11.5),
+        // per the Room4 kit; the lamp mesh casts no shadow so its shade doesn't block it). Always on (not a night light), warm and low, with soft shadows so it only escapes through the gap.
         var lamp = new GameObject("Room 4 bedside lamp").AddComponent<Light>();
         lamp.transform.SetParent(g, false);
-        lamp.transform.position = new Vector3(7.05f, .27f, 10.95f);
+        lamp.transform.position = new Vector3(6.72f, 1.045f, 11.5f);
         lamp.type = LightType.Point;
         lamp.color = new Color(1f, .68f, .4f);
         lamp.range = 4f;

@@ -91,8 +91,8 @@ The brush paints a world-space mask (`Art/GroundPaint/GroundPaintMask.png`, 1024
 
 ## Room 4 left ajar (Dec 24)
 
-Emily felt the smashed door was too obvious. Room 4's door now stands about 8° open, roughly a 14 cm gap at the lock, on its west hinge at about (6.1, 0.12, 8). Room 4 itself (x 4..8, z 8..12) is hollow, and an invisible collider across the doorway stops anyone walking in.
+Emily felt the smashed door was too obvious. Room 4's door now stands about 26° open, leaving about 10 cm of clear view past the 25 cm wall, on its west hinge at about (6.1, 0.12, 8). Room 4 itself (x 4..8, z 8..12) is hollow, and an invisible collider across the doorway stops anyone walking in.
 
-Through the gap the player glimpses the aftermath of a fight: pillows on the floor, drawers out, a chair on its side, and something broken by the dresser. The only light is the bedside lamp, which has been knocked to the floor and is still on. It's a warm point light, range 4 m, with soft shadows, so its light only leaks out through the gap.
+Through the gap the player glimpses the aftermath of a fight: pillows on the floor, drawers out, a chair on its side, and something broken by the dresser. The only light is the bedside lamp, which is on the nightstand at (6.72, 1.045, 11.5) with its shade knocked crooked, and is still on. The lamp mesh casts no shadow. It's a warm point light, range 4 m, with soft shadows, so its light only leaks out through the gap.
 
-The grey placeholders and the dark lining step aside when the Room4 kit from layout_rooms.json is in, but the lamp light stays. The clue text and Rook's cover story now describe a door that isn't quite shut.
+The grey placeholders and the dark lining step aside when the Room4 kit from layout_rooms.json is in (pieces Room4_*, door AjarDoor_*, open wall Wall_DoorOpen_2m), but the lamp light stays. The clue text and Rook's cover story now describe a door that isn't quite shut.
