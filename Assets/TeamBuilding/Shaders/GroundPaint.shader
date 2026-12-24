@@ -66,7 +66,7 @@ Shader "TeamBuilding/Ground Paint"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
@@ -133,7 +133,7 @@ Shader "TeamBuilding/Ground Paint"
                 albedo.rgb = lerp(albedo.rgb, water, puddle * _WaterColor.a);
 
                 half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
-                half smoothness = mg.a * _Smoothness * 2.0h;
+                half smoothness = mg.a * _Smoothness;
                 smoothness = lerp(smoothness, _WetSmoothness, mask.r);
                 smoothness = lerp(smoothness, _PuddleSmoothness, puddle);
 
