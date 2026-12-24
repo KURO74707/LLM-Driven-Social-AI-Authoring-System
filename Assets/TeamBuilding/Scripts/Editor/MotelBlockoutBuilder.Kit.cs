@@ -208,8 +208,6 @@ public static partial class MotelBlockoutBuilder
             holder.SetPositionAndRotation(at, Quaternion.Euler(0, (float?)e["yaw"] ?? 0f, 0));
             var go = Object.Instantiate(source.gameObject, holder, false);
             go.name = piece;
-            if (piece.StartsWith("AlcoveWall_") || piece.StartsWith("LowWall_1m") || piece.StartsWith("LowWall_2m"))
-                RecessMortarEnds(go.GetComponent<MeshFilter>());
             // These layout entries use the assembly centre, not the individual hinge or roof pivot.
             bool assembled = piece == "Shed_Door" || piece == "Shed_Roof" || piece == "IceMachine_Lid";
             go.transform.localPosition = assembled ? source.localPosition : Vector3.zero;
@@ -232,37 +230,6 @@ public static partial class MotelBlockoutBuilder
             placed++;
         }
         return placed;
-    }
-
-    // BlockWalls.fbx has mortar and block caps on the same plane (z-fighting at wall ends, Dec 24). Recess only the
-    // tall mortar faces, including split vertices along their edges, on the scene copy. Remove once the model is fixed.
-    private static void RecessMortarEnds(MeshFilter filter)
-    {
-        if (!filter || !filter.sharedMesh) return;
-        var mesh = filter.sharedMesh;
-        var vertices = mesh.vertices;
-        var ends = new HashSet<Vector3>();
-        var indices = mesh.triangles;
-        var bounds = mesh.bounds;
-        for (int i = 0; i < indices.Length; i += 3)
-        {
-            var a = vertices[indices[i]];
-            var b = vertices[indices[i + 1]];
-            var c = vertices[indices[i + 2]];
-            if (Mathf.Abs(Mathf.Abs(a.x - bounds.center.x) - bounds.extents.x) > .0001f ||
-                Mathf.Abs(a.x - b.x) + Mathf.Abs(a.x - c.x) > .0001f) continue;
-            if (Mathf.Max(a.y, b.y, c.y) - Mathf.Min(a.y, b.y, c.y) < .3f) continue;
-            ends.Add(a);
-            ends.Add(b);
-            ends.Add(c);
-        }
-        if (ends.Count == 0) return;
-        for (int i = 0; i < vertices.Length; i++)
-            if (ends.Contains(vertices[i]))
-                vertices[i].x = Mathf.MoveTowards(vertices[i].x, bounds.center.x, .003f);
-        var copy = Object.Instantiate(mesh);
-        copy.vertices = vertices;
-        filter.sharedMesh = copy;
     }
 
     /// <summary>Hide the grey blockout under <paramref name="t"/>, leaving any Blender model already swapped in.</summary>
