@@ -168,6 +168,15 @@ public static partial class MotelBlockoutBuilder
             }
             if (src != paint) r.sharedMaterial = paint;
         }
+        // Puddle water from the modelling thread (copied into Art/GroundPaint on the laptop). Only fills empty slots.
+        if (paint)
+        {
+            var waterTex = AssetDatabase.LoadAssetAtPath<Texture2D>(MotelGroundPaint.Folder + "/PuddleWater_BaseColor.png");
+            var waterNrm = AssetDatabase.LoadAssetAtPath<Texture2D>(MotelGroundPaint.Folder + "/PuddleWater_Normal.png");
+            if (waterTex && !paint.GetTexture("_WaterMap")) { paint.SetTexture("_WaterMap", waterTex); paint.SetColor("_WaterColor", Color.white); }
+            if (waterNrm && paint.HasProperty("_WaterBumpMap") && !paint.GetTexture("_WaterBumpMap")) paint.SetTexture("_WaterBumpMap", waterNrm);
+            EditorUtility.SetDirty(paint);
+        }
     }
 
     /// <summary>Place every entry of one layout file. Returns how many pieces went in (0 = no file).</summary>

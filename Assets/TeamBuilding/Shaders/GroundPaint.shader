@@ -16,7 +16,9 @@ Shader "TeamBuilding/Ground Paint"
         _OcclusionMap ("Occlusion", 2D) = "white" {}
 
         _WaterMap ("Water texture", 2D) = "white" {}
-        _WaterColor ("Water colour (alpha = how much it covers the pavement)", Color) = (.16, .18, .19, .85)
+        _WaterColor ("Water tint (alpha = how much it covers the pavement)", Color) = (1, 1, 1, 1)
+        [Normal] _WaterBumpMap ("Water normal (OpenGL, world XZ)", 2D) = "bump" {}
+        _WaterBumpScale ("Water normal strength", Float) = 1
         _WaterTiling ("Water texture size (m)", Float) = 3
         _WetDarken ("Wet darkening", Range(0, 1)) = .45
         _WetSmoothness ("Wet smoothness", Range(0, 1)) = .75
@@ -45,6 +47,7 @@ Shader "TeamBuilding/Ground Paint"
             float4 _WaterMap_ST;
             half4 _WaterColor;
             float _WaterTiling;
+            half _WaterBumpScale;
             half _WetDarken;
             half _WetSmoothness;
             half _PuddleSmoothness;
@@ -78,6 +81,7 @@ Shader "TeamBuilding/Ground Paint"
             TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
             TEXTURE2D(_OcclusionMap);     SAMPLER(sampler_OcclusionMap);
             TEXTURE2D(_WaterMap);         SAMPLER(sampler_WaterMap);
+            TEXTURE2D(_WaterBumpMap);     SAMPLER(sampler_WaterBumpMap);
             TEXTURE2D(_PaintMask);        SAMPLER(sampler_PaintMask);
 
             struct Attributes
@@ -129,8 +133,9 @@ Shader "TeamBuilding/Ground Paint"
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 albedo.rgb = lerp(albedo.rgb, albedo.rgb * _GrimeColor.rgb, mask.b);
                 albedo.rgb *= lerp(1.0h, 1.0h - _WetDarken, wet);
-                half3 water = SAMPLE_TEXTURE2D(_WaterMap, sampler_WaterMap, i.positionWS.xz / max(_WaterTiling, 0.01)).rgb * _WaterColor.rgb;
-                albedo.rgb = lerp(albedo.rgb, water, puddle * _WaterColor.a);
+                float2 waterUV = i.positionWS.xz / max(_WaterTiling, 0.01);
+                half4 water = SAMPLE_TEXTURE2D(_WaterMap, sampler_WaterMap, waterUV) * _WaterColor;
+                albedo.rgb = lerp(albedo.rgb, water.rgb, puddle * water.a); // texture alpha: deep water hides more pavement
 
                 half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
                 half smoothness = mg.a * _Smoothness;
@@ -141,6 +146,9 @@ Shader "TeamBuilding/Ground Paint"
                     _BumpScale * (1.0h - puddle * .9h) * (1.0h - mask.r * .35h));
                 half3 bitangent = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
                 half3 normalWS = NormalizeNormalPerPixel(TransformTangentToWorld(normalTS, half3x3(i.tangentWS.xyz, bitangent, i.normalWS)));
+                // Puddle ripples: the water normal map runs x along world X and y along world Z (flat ground).
+                half3 wn = UnpackNormalScale(SAMPLE_TEXTURE2D(_WaterBumpMap, sampler_WaterBumpMap, waterUV), _WaterBumpScale);
+                normalWS = NormalizeNormalPerPixel(lerp(normalWS, normalize(half3(wn.x, wn.z, wn.y)), puddle));
 
                 InputData input = (InputData)0;
                 input.positionWS = i.positionWS;
