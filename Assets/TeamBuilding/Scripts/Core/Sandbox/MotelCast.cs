@@ -83,7 +83,7 @@ namespace TeamBuilding.Social.Sandbox
                 Id = Rook, Name = "Rook", Smalltalk = new[] { "the vending machine that eats coins", "a horse race on the radio he bet on", "his 'business ideas'", "how quiet the highway is tonight", "getting a cheap room for the traveller if they're nice", "Juno's bad coffee" }, ColorHex = "#7A5A9E", Role = "a long-stay guest in room 4",
                 Personality = "charming, lazy, smooth talker, deflects with jokes, turns nasty when cornered",
                 Goal = "get the crate buried tonight before anyone opens it, without lifting it himself",
-                PublicStory = "Calls Otto an old friend. Is months behind on rent. Says room 4's door was kicked in by drunks.",
+                PublicStory = "Calls Otto an old friend. Is months behind on rent. Keeps room 4's door pulled to and says the mess inside is just him being a slob.",
                 Persuade = "flattery, anything that gets the crate buried sooner",
                 Buttons = "questions about room 4, the crate or Otto; being told to work",
                 StartTrust = 45, StartWill = 0, Number = NumberRule.Trade, NumberTrust = 70
@@ -151,7 +151,7 @@ namespace TeamBuilding.Social.Sandbox
             new ClueDef { Id = "office_camera", Title = "Office camera", Text = "The camera's light is dead. On the recorder inside, last night 11:30 to 11:50 is blank." },
             new ClueDef { Id = "receipt_book", Title = "Receipt book", Text = "Cash receipts for room 2, last night 11:40. Room 2 isn't in the guest log." },
             new ClueDef { Id = "sedan", Title = "Dusty sedan", Text = "A room 2 key tag on the dash. A cash guest that isn't on the books. Under the seat: an empty envelope marked OTTO." },
-            new ClueDef { Id = "room4_door", Title = "Room 4 door", Text = "Splintered from the inside. A dark smear on the frame, wiped badly." },
+            new ClueDef { Id = "room4_door", Title = "Room 4 door", Text = "Not quite shut, the lock splintered, a dark smear on the frame wiped badly. Through the gap, by a fallen lamp's light: pillows on the floor, drawers hanging out, something broken by the dresser." },
             // Crate hints (Dec 21, Emily): nothing says "body" outright; the player has to put it together.
             new ClueDef { Id = "crate_nails", Title = "Crate nails", Text = "Bent, mismatched nails, half of them hammered in crooked. Somebody closed this in a hurry." },
             new ClueDef { Id = "crate_label", Title = "Crate label", Text = "Handwritten: MAE - TOWER PARTS. Loopy capitals, the R slanted hard to the right." },

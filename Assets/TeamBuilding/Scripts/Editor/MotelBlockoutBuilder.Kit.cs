@@ -128,6 +128,10 @@ public static partial class MotelBlockoutBuilder
             HideGrey(root.Find("Rooms 1-4"));
             HideGrey(root.Find("Ice and vending alcove"));
             HideGrey(root.Find("Tool shed"));
+            // With the Room4 kit (floor, ceiling, partition, furniture) in, drop the grey lining and mess; keep the lamp.
+            var kit = root.Find("Motel kit");
+            if (kit && System.Array.Exists(kit.GetComponentsInChildren<Transform>(true), t => t.name.StartsWith("Room4")))
+                HideGrey(root.Find("Room 4 interior"));
         }
         if (AssembleLayout(YardLayout) > 0)
         {

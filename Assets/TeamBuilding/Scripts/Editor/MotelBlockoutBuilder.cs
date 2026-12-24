@@ -68,6 +68,8 @@ public static partial class MotelBlockoutBuilder
         ("Stain",     new Color(.20f, .11f, .08f), false),
         ("Rust",      new Color(.48f, .27f, .15f), false),
         ("Mae",       new Color(0xC9 / 255f, 0xA2 / 255f, 0x3A / 255f), false),
+        ("Room4",     new Color(.30f, .26f, .22f), false),   // room 4's inside: dim, only lit by the bedside lamp
+        ("Bedding",   new Color(.62f, .58f, .52f), false),
     };
 
     private static readonly Dictionary<string, Material> Mats = new();
@@ -109,6 +111,7 @@ public static partial class MotelBlockoutBuilder
         Alcove();
         Pit();
         Rooms();
+        Room4Interior();
         Shed();
         Parking();
         Lamps();
@@ -271,7 +274,9 @@ public static partial class MotelBlockoutBuilder
         var r = Group("Rooms 1-4");
         // Row x -8..8, z 8..12, 4 rooms of 4 m, doors on the south face. Walkway canopy z 6.5..8.
         const float z0 = 8f, z1 = 12f, h = 3f;
-        Wall("Room block", r, new Vector3(0, h / 2, (z0 + z1) / 2), new Vector3(16, h, z1 - z0));
+        // Rooms 1-3 are solid; room 4 (x 4..8) is hollow so the player can glimpse it through its door.
+        Wall("Room block", r, new Vector3(-2, h / 2, (z0 + z1) / 2), new Vector3(12, h, z1 - z0));
+        Room4Walls(r, z0, z1, h);
         Box("Roof", r, new Vector3(0, h + .15f, 9.25f), new Vector3(16.6f, .3f, 5.9f), "Roof", collider: false);
         Box("Walkway", r, new Vector3(0, .06f, 7.25f), new Vector3(16, .12f, 1.5f), "Sidewalk");
         for (int i = 0; i <= 4; i++)
@@ -281,14 +286,8 @@ public static partial class MotelBlockoutBuilder
         {
             float x = -8 + (n - 1) * 4 + 2.6f;
             bool broken = n == 4;
-            var door = Box(broken ? $"Door {n} (damaged)" : $"Door {n}", r, new Vector3(x, 1.05f, z0 - .04f),
-                new Vector3(1f, 2.1f, .08f), broken ? "Broken" : "Door", collider: false);
-            if (broken)
-            {
-                door.transform.rotation = Quaternion.Euler(0, 0, 4);
-                Box("Splintered frame", r, new Vector3(x + .55f, 1.3f, z0 - .08f), new Vector3(.12f, 1.2f, .1f), "Wood",
-                    Quaternion.Euler(0, 0, -12), collider: false, occluder: false);
-            }
+            if (broken) Room4Door(r, x, z0);
+            else Box($"Door {n}", r, new Vector3(x, 1.05f, z0 - .04f), new Vector3(1f, 2.1f, .08f), "Door", collider: false);
             Box($"Window {n}", r, new Vector3(x - 1.6f, 1.5f, z0 - .04f), new Vector3(1.2f, 1f, .06f), "Window", collider: false);
             Number(n.ToString(), new Vector3(x, 2.4f, z0 - .1f), r);
         }

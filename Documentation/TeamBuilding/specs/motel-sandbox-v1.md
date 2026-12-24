@@ -88,3 +88,11 @@ The builder swaps a grey placeholder for its Blender model when the FBX is under
 Emily wanted to mix water into the pavement to hide the repeating tiles. **Team Building > Motel Sandbox > Ground Paint** opens a brush: tick Painting, then drag in the Scene view (Shift+drag erases). It has three layers: Wet (darker and glossier), Puddle (water texture, mirror-smooth and flat) and Grime (darker tint). You can set the brush size, strength and soft edge. "Add random variation" scatters wet patches and grime in one click.
 
 The brush paints a world-space mask (`Art/GroundPaint/GroundPaintMask.png`, 1024², covering x -20..20 and z -18..14) that the `TeamBuilding/Ground Paint` shader reads. Because it doesn't depend on tile vertices, paint is smooth on low-poly tiles and carries across tile joins. The builder puts the ground, sidewalk and road pieces on `MotelGround_Paint.mat` and never overwrites the material or the mask, so painting survives rebuilds.
+
+## Room 4 left ajar (Dec 24)
+
+Emily felt the smashed door was too obvious. Room 4's door now stands about 8° open, roughly a 14 cm gap at the lock, on its west hinge at about (6.1, 0.12, 8). Room 4 itself (x 4..8, z 8..12) is hollow, and an invisible collider across the doorway stops anyone walking in.
+
+Through the gap the player glimpses the aftermath of a fight: pillows on the floor, drawers out, a chair on its side, and something broken by the dresser. The only light is the bedside lamp, which has been knocked to the floor and is still on. It's a warm point light, range 4 m, with soft shadows, so its light only leaks out through the gap.
+
+The grey placeholders and the dark lining step aside when the Room4 kit from layout_rooms.json is in, but the lamp light stays. The clue text and Rook's cover story now describe a door that isn't quite shut.
